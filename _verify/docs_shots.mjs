@@ -272,6 +272,28 @@ try {
     }
 
     D.Meta.save({ nickname: '我', sign: '把日子写成一行行字，只有自己看得到。' });
+
+    // 账目：和日记落在同一批日子里，时间线的日期行才挂得上"支出"。
+    // 金额都是整数分；dayKey 必须是当天零点，页面按它分组。
+    const billRows = [
+      [2450, 'food', '午饭 三品王', 0, 12, 20],
+      [400, 'traffic', '地铁', 0, 8, 15],
+      [8800, 'fun', '电影票', 1, 20, 10],
+      [2300, 'daily', '洗衣液', 2, 18, 40],
+      [12900, 'shop', '外套', 4, 15, 30],
+      [5900, 'study', '网课', 7, 21, 0],
+      [1800, 'med', '感冒药', 9, 10, 20],
+      [6600, 'gift', '生日礼物', 12, 19, 0]
+    ];
+    const dayKey = (t) => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
+    const oldBills = await S.listBills();
+    for (const b of oldBills) await S.deleteBill(b.id);
+    for (let i = 0; i < billRows.length; i++) {
+      const [fen, cat, note, daysAgo, hh, mm] = billRows[i];
+      const t = at(daysAgo, hh, mm);
+      await S.saveBill({ id: 'bdemo-' + i, amountFen: fen, cat: cat, at: t, dayKey: dayKey(t), note: note, createdAt: t });
+    }
+    await D.loadBills();
     return true;
   })()`);
 
@@ -374,7 +396,51 @@ try {
     return true; })()`);
   await sleep(600);
   await cdp.snap('stats-rhythm.png', T.phone[0], T.phone[1], { format: 'png' });
+
+  // 7b) 统计页最下面的「记账」段：三张卡 + 本月每日支出柱 + 三行明细
+  await cdp.evalJs(`(() => {
+    const sc = document.querySelector('#screen-stats .scroll');
+    if (sc) sc.scrollTop = sc.scrollHeight;
+    return true; })()`);
+  await sleep(800);
+  await cdp.snap('stats-bills.png', T.phone[0], T.phone[1], { format: 'png' });
+
   await cdp.click('#btnStatsBack');
+  await sleep(500);
+
+  // 7c) 账单页：本月合计 / 分类占比 / 按天明细
+  await cdp.click('#deskBill');
+  await sleep(900);
+  await cdp.snap('bills-list.jpg', T.phone[0], T.phone[1]);
+
+  // 7d) 记一笔：数字键盘 + 分类，金额敲到一半
+  await cdp.click('#btnBillsAdd');
+  await sleep(700);
+  await cdp.evalJs(`(() => {
+    const D = window.__diary__;
+    ['3', '8', '.', '5', '0'].forEach(function (k) { D.billKeydown(k); });
+    document.getElementById('billNote').value = '午饭 三品王';
+    return true; })()`);
+  await sleep(500);
+  await cdp.snap('bills-edit.jpg', T.phone[0], T.phone[1]);
+
+  // 7e) 记在哪天：年月日三列滚轮。默认停在今天（月末那几天会贴着底边），
+  //     所以先滚到上个月中旬再拍，中间那道高亮带上下都有邻居才看得懂。
+  await cdp.click('#billDateBtn');
+  await sleep(800);
+  await cdp.evalJs(`(async () => {
+    const sleep = (ms) => new Promise(function (r) { setTimeout(r, ms); });
+    const cols = window.__diary__.DP.cols;
+    cols.m.scrollTop = 10 * 40; await sleep(320);
+    cols.d.scrollTop = 19 * 40; await sleep(380);
+    return true; })()`);
+  await sleep(400);
+  await cdp.snap('bills-date.jpg', T.phone[0], T.phone[1]);
+  await cdp.click('#billDateCancel');
+  await sleep(500);
+  await cdp.click('#btnBillCancel');
+  await sleep(500);
+  await cdp.click('#btnBillsBack');
   await sleep(500);
 
   // 8) 深色：时间线（选中最新的月份，筛选条在深色下也要看得清）

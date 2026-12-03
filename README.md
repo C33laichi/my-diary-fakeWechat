@@ -8,18 +8,6 @@
 
 ---
 
-## 最近更新
-
-**v2.11 · 记账**
-
-- 首页多了「记一笔」：选分类、敲金额就记完，**系统键盘不会弹出来**
-- 分类是 10 个手绘线性图标，和全站同一套线条
-- 想补记前几天的账，点日期选到那一天就行，**未来的日子选不了**
-- 账单页：本月花了多少、几笔、日均多少、钱都花在哪几类，下面按天列出每一笔
-- 时间线每换一天会顺手标出这天花了多少；统计页多出一段记账，把本月每天的花销画成柱状图，点一根就知道那天花了多少
-- 账本和日记分开放，**清空日记不会把账本一起清掉**
-- 以前导出的备份照样能导回来
-
 ## 界面预览
 
 <table>
@@ -41,7 +29,12 @@
 <tr>
 <td align="center"><img src="docs/screenshots/stats-heatmap.png" width="190" alt="写作热力图"><br><sub>统计 · 年度写作热力图</sub></td>
 <td align="center"><img src="docs/screenshots/stats-rhythm.png" width="190" alt="写作时段"><br><sub>统计 · 一天与一周的写作时段</sub></td>
-<td align="center"></td>
+<td align="center"><img src="docs/screenshots/stats-bills.png" width="190" alt="统计·记账"><br><sub>统计 · 记账段</sub></td>
+</tr>
+<tr>
+<td align="center"><img src="docs/screenshots/bills-edit.jpg" width="190" alt="记一笔"><br><sub>记一笔 · 数字键盘，不弹系统键盘</sub></td>
+<td align="center"><img src="docs/screenshots/bills-date.jpg" width="190" alt="记在哪天"><br><sub>记在哪天 · 年月日滚轮</sub></td>
+<td align="center"><img src="docs/screenshots/bills-list.jpg" width="190" alt="记账"><br><sub>账单 · 本月合计与按天明细</sub></td>
 </tr>
 </table>
 
@@ -220,6 +213,19 @@ node docs_shots.mjs          # 非断言：重新生成 README 里的效果图�
 node _verify/apk_peek.mjs my-diary-v2.11-release.apk
 # MATCH  ✅ APK 内的 index.html 与源文件逐字节一致
 ```
+
+## 更新记录
+
+### v2.11 · 记账
+
+- 首页多了「记一笔」，选个分类、敲几下金额就记完，**系统键盘不会弹出来**
+- 分类是 10 个手绘线性图标：吃、行、买、日用、娱乐、医疗、学习、住、人情、其他
+- 想补记前几天的账，点日期滚到那一天就行，**未来的日子选不了**
+- 账单页一眼看完：本月花了多少、几笔、日均多少、钱都花在哪几类，下面按天列出每一笔
+- 时间线每换一天会顺手标出这天花了多少
+- 统计页多出一段记账：本月每天的花销画成柱状图，点一根就知道那天花了多少；再往下一行是花得最多的一天、最大一笔、一共记了几天
+- 账本和日记分开放，**清空日记不会把账本一起清掉**
+- 以前导出的备份照样能导回来，不会因为现在多了账目而失败
 
 ## 许可
 
