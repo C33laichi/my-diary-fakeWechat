@@ -165,6 +165,17 @@ input,textarea{font-family:inherit}
   border-top:.5px solid var(--line);position:sticky;top:0;z-index:2;
 }
 [data-theme="dark"] .year-divider{background:#1C1C1E}
+/* 日期行：每换一天铺一条，右边挂当天支出。
+   不做成重分隔条——时间线主要还是日记，账目只是搭在日期上的一行注脚。 */
+.tl-day{
+  display:flex;align-items:baseline;gap:8px;padding:14px 14px 5px;
+  background:var(--card);font-size:12.5px;color:var(--sub);
+}
+.tl-day b{font-size:13px;font-weight:600;color:var(--text);letter-spacing:.2px}
+.tl-day .tl-day-bill{margin-left:auto;color:var(--text);font-variant-numeric:tabular-nums}
+.tl-day .tl-day-bill em{font-style:normal;font-size:11.5px;color:var(--sub);margin-right:4px}
+/* 一天里最后一篇：收掉卡片下半边的空白，别让日期行看着悬空 */
+.tl-day + .post{padding-top:6px}
 /* ---------------- 时间筛选条（时间线 / 相册共用） ----------------
    做成最多三行 chip：年份 → 该年有记录的月份 → 该月有记录的日期。
    每一级只在"确实有分支"时出现（只有一年不摆年份行、某年只有一个月就直接摆日期）。
@@ -783,6 +794,19 @@ input,textarea{font-family:inherit}
 .bar.has{background:var(--green)}
 .bar-num{font-size:10.5px;color:var(--sub);height:13px;line-height:13px}
 .bar-cap{font-size:11px;color:var(--sub)}
+/* 每日支出的柱子：一个月 28–31 根，间距得压到 2px 才铺得开；
+   数字标签只在 1/5/10… 和最后一天出现，不然 31 个数字会糊成一片 */
+.bars.bars-day{height:104px;gap:2px}
+.bars-day .bar-col{gap:5px}
+/* 月初只有三五天时，不让一根柱子撑成半屏的绿方块 */
+.bars-day .bar{max-width:38px;border-radius:2px 2px 1px 1px;min-height:2px}
+.bars-day .bar-cap{font-size:9.5px;height:12px;line-height:12px}
+/* 记账三张卡的金额比篇数长得多，沿用 26px 会把三栏挤成一大两小，且"本月笔数"被迫折行 */
+.stat-cards.money{grid-template-columns:repeat(3,minmax(0,1fr))}
+.stat-cards.money .stat-card{padding:17px 8px}
+.stat-cards.money .stat-num{font-size:20px;letter-spacing:-.3px}
+.stat-cards.money .stat-cap{white-space:nowrap;margin-top:7px}
+.bill-empty{padding:6px 0 4px;font-size:12.5px;color:var(--sub);line-height:1.7}
 .stat-rows{margin-top:14px;border-radius:16px;background:var(--card);overflow:hidden}
 .stat-row{
   display:flex;align-items:center;gap:12px;padding:14px 18px;
@@ -888,6 +912,196 @@ input,textarea{font-family:inherit}
   .stat-rows .stat-row{border-bottom:.5px solid var(--line)}
   .stat-rows .stat-row:nth-child(odd){border-right:.5px solid var(--line)}
   .stat-rows .stat-row:nth-last-child(-n+2){border-bottom:0}
+}
+
+/* ============================================================
+   记账
+   —— 账目独立于日记：自己的仓库、自己的屏、自己的录入面板。
+      日记那套 renderTimeline / 相册 / 热力图一律不参与，互不干扰。
+   ============================================================ */
+/* 首页主按钮旁并排的「记一笔」：不占磁贴位，也和"写点什么"同级 */
+.desk-actions{display:flex;gap:10px;align-items:stretch}
+.desk-actions .desk-primary{flex:1;min-width:0}
+.desk-bill{
+  width:92px;flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;
+  border-radius:16px;background:var(--card);color:var(--ink);
+  transition:transform .16s,background .16s;
+}
+.desk-bill:active{transform:scale(.97);background:var(--fill)}
+.desk-bill .db-ico{
+  width:44px;height:44px;border-radius:13px;background:var(--ink-tint);
+  display:flex;align-items:center;justify-content:center;
+}
+.desk-bill .db-text{font-size:12.5px;color:var(--text);letter-spacing:.2px}
+
+/* ---- 账单页 ---- */
+.bill-inner{padding:16px 16px 96px;max-width:720px;margin:0 auto;width:100%}
+.bill-sum{
+  border-radius:18px;padding:22px 20px;background:var(--card);
+  display:flex;flex-direction:column;gap:6px;
+}
+.bill-sum .bs-label{font-size:12.5px;color:var(--sub);letter-spacing:.3px}
+.bill-sum .bs-num{
+  font-size:34px;font-weight:600;color:var(--text-strong);line-height:1.15;letter-spacing:-.5px;
+  font-variant-numeric:tabular-nums;
+}
+.bill-sum .bs-num small{font-size:20px;font-weight:500;margin-right:2px}
+.bill-sum .bs-sub{font-size:12.5px;color:var(--sub);margin-top:2px}
+.bill-sec{margin-top:22px}
+.bill-sec-head{
+  display:flex;align-items:baseline;gap:8px;padding:0 6px;margin-bottom:10px;
+}
+.bill-sec-head b{font-size:14.5px;font-weight:600;color:var(--text-strong);letter-spacing:.2px}
+.bill-sec-head span{margin-left:auto;font-size:12px;color:var(--sub)}
+
+/* 分类占比：一根横条 + 名称 + 金额，比环形图在手机上更好读 */
+.bill-cats{display:flex;flex-direction:column;gap:2px;border-radius:16px;background:var(--card);overflow:hidden}
+.bill-cat{padding:13px 16px 12px;border-bottom:.5px solid var(--line)}
+.bill-cat:last-child{border-bottom:0}
+.bill-cat .bc-row{display:flex;align-items:center;gap:8px;font-size:13.5px}
+.bill-cat .bc-name{display:flex;align-items:center;gap:7px;color:var(--text)}
+.bill-cat .bc-name svg{flex:none;color:var(--ink);opacity:.9}
+.bill-cat .bc-name b{font-weight:400}
+.bill-cat .bc-amt{margin-left:auto;color:var(--text-strong);font-variant-numeric:tabular-nums}
+.bill-cat .bc-pct{font-size:11.5px;color:var(--sub);min-width:34px;text-align:right}
+.bill-cat .bc-bar{margin-top:8px;height:4px;border-radius:2px;background:var(--fill);overflow:hidden}
+.bill-cat .bc-bar i{display:block;height:100%;border-radius:2px;background:var(--ink);opacity:.75}
+
+/* 账单列表：按日期分组 */
+.bill-day{margin-top:14px;border-radius:16px;background:var(--card);overflow:hidden}
+.bill-day-head{
+  display:flex;align-items:baseline;gap:8px;padding:13px 16px 9px;
+  font-size:12.5px;color:var(--sub);
+}
+.bill-day-head b{font-size:13px;font-weight:600;color:var(--text);letter-spacing:.2px}
+.bill-day-head .bdh-sum{margin-left:auto;color:var(--text);font-variant-numeric:tabular-nums}
+.bill-item{display:flex;align-items:center;gap:12px;padding:11px 16px;border-top:.5px solid var(--line)}
+.bill-item:active{background:var(--fill)}
+.bill-item .bi-ico{
+  width:36px;height:36px;border-radius:11px;flex:none;background:var(--fill);
+  display:flex;align-items:center;justify-content:center;color:var(--ink);
+}
+.bill-item .bi-main{flex:1;min-width:0}
+.bill-item .bi-cat{display:block;font-size:14px;color:var(--text)}
+.bill-item .bi-note{
+  display:block;font-size:12px;color:var(--sub);margin-top:3px;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+.bill-item .bi-amt{
+  font-size:15px;color:var(--text-strong);font-variant-numeric:tabular-nums;flex:none;
+}
+.bill-empty{padding:56px 24px;text-align:center;color:var(--sub);font-size:13.5px;line-height:1.9}
+
+/* ---- 记一笔：数字键盘优先，别弹系统键盘 ---- */
+.bpad-body{flex:1;display:flex;flex-direction:column;background:var(--bg);overflow:hidden}
+.bpad-amt{
+  display:flex;align-items:flex-end;justify-content:flex-end;gap:4px;
+  padding:26px 24px 18px;font-variant-numeric:tabular-nums;
+}
+.bpad-amt .cur{font-size:22px;color:var(--sub);margin-bottom:6px}
+.bpad-amt #billAmount{
+  font-size:44px;font-weight:600;color:var(--text-strong);line-height:1;letter-spacing:-1px;
+}
+.bpad-amt #billAmount.dim{color:var(--sub);opacity:.55}
+/* 记在哪天：一行胶囊，点开是年月日滚轮（下面 .dpick） */
+.bpad-date{display:flex;justify-content:flex-end;padding:0 20px 14px}
+.bpad-date button{
+  display:inline-flex;align-items:center;gap:6px;
+  padding:6px 11px 6px 10px;border-radius:999px;background:var(--card);
+  font-size:12.5px;color:var(--text);font-variant-numeric:tabular-nums;
+  transition:background .14s;
+}
+.bpad-date button:active{background:var(--fill)}
+.bpad-date .bpd-ico{display:flex;align-items:center;color:var(--ink)}
+.bpad-date .bpd-caret{display:flex;align-items:center;color:var(--sub)}
+
+/* 年月日滚轮 */
+.dpick{
+  position:absolute;left:0;right:0;bottom:0;
+  background:var(--card);border-radius:16px 16px 0 0;
+  padding-bottom:var(--safe-b);transform:translateY(100%);
+  transition:transform .24s cubic-bezier(.32,.72,0,1);
+}
+.mask.show .dpick{transform:translateY(0)}
+.dp-head{
+  display:flex;align-items:center;height:50px;padding:0 16px;
+  border-bottom:.5px solid var(--line);
+}
+.dp-head .dp-title{
+  position:absolute;left:0;right:0;text-align:center;pointer-events:none;
+  font-size:15px;font-weight:600;color:var(--text-strong);
+}
+.dp-head button{font-size:15px;padding:6px 2px;position:relative;z-index:1}
+.dp-cancel{color:var(--text)}
+.dp-ok{color:var(--green);font-weight:500;margin-left:auto}
+.dp-wrap{position:relative;height:212px;overflow:hidden}
+.dp-band{
+  position:absolute;left:0;right:0;top:86px;height:40px;pointer-events:none;
+  border-top:.5px solid var(--line);border-bottom:.5px solid var(--line);
+}
+.dp-fade{position:absolute;left:0;right:0;height:64px;pointer-events:none;z-index:2}
+.dp-fade.t{top:0;background:linear-gradient(var(--card),rgba(255,255,255,0))}
+.dp-fade.b{bottom:0;background:linear-gradient(rgba(255,255,255,0),var(--card))}
+[data-theme="dark"] .dp-fade.t{background:linear-gradient(var(--card),rgba(28,28,30,0))}
+[data-theme="dark"] .dp-fade.b{background:linear-gradient(rgba(28,28,30,0),var(--card))}
+.dp-cols{display:flex;height:100%}
+.dp-col{
+  flex:1;height:100%;overflow-y:auto;scroll-snap-type:y mandatory;
+  padding:86px 0;scrollbar-width:none;-webkit-overflow-scrolling:touch;
+}
+.dp-col::-webkit-scrollbar{display:none}
+.dp-cell{
+  height:40px;display:flex;align-items:center;justify-content:center;gap:2px;
+  scroll-snap-align:center;font-size:16px;color:var(--sub);
+  font-variant-numeric:tabular-nums;transition:color .12s;
+}
+.dp-cell.on{color:var(--text-strong);font-weight:600}
+.dp-cell .u{font-size:11px;font-weight:400;color:inherit;opacity:.8}
+.bpad-cats{
+  display:grid;grid-template-columns:repeat(5,1fr);gap:8px;
+  padding:0 16px 6px;
+}
+.bpad-cat{
+  display:flex;flex-direction:column;align-items:center;gap:5px;padding:10px 2px 8px;
+  border-radius:12px;background:var(--card);transition:background .14s,transform .14s;
+}
+.bpad-cat:active{transform:scale(.95)}
+.bpad-cat .bpc-ico{display:flex;align-items:center;justify-content:center;height:21px;color:var(--ink)}
+.bpad-cat .bpc-name{font-size:11px;color:var(--text);letter-spacing:.2px}
+.bpad-cat.on{background:rgba(7,193,96,.12)}
+.bpad-cat.on .bpc-ico{color:var(--green)}
+.bpad-cat.on .bpc-name{color:var(--green);font-weight:500}
+.bpad-note{
+  margin:12px 16px 0;padding:11px 14px;border-radius:12px;
+  background:var(--card);border:0;outline:0;font-size:14px;color:var(--text);
+}
+.bpad-note::placeholder{color:var(--sub)}
+.bpad-hint{padding:10px 20px 0;font-size:12px;color:var(--sub);text-align:right}
+.bpad{
+  margin-top:auto;display:grid;grid-template-columns:repeat(3,1fr);gap:1px;
+  background:var(--line);border-top:.5px solid var(--line);
+  padding-bottom:var(--safe-b);
+}
+.bpad button{
+  height:56px;background:var(--card);font-size:21px;color:var(--text);
+  font-variant-numeric:tabular-nums;
+}
+.bpad button:active{background:var(--fill)}
+.bpad button.fn{font-size:15px;color:var(--text)}
+
+@media (min-width:900px){
+  .bill-inner{padding:30px 34px 40px}
+  .desk-actions .desk-primary{margin-bottom:0}
+  .desk-bill{width:104px}
+}
+/* 矮屏（iPhone SE 这类 568pt 高）：键盘和分类都要让一让，否则备注框会被挤没 */
+@media (max-height:660px){
+  .bpad-amt{padding:16px 24px 10px}
+  .bpad-amt #billAmount{font-size:36px}
+  .bpad-cat{padding:8px 2px 6px;gap:3px}
+  .bpad-cat .bpc-ico svg{width:19px;height:19px}
+  .bpad-note{margin-top:9px;padding:9px 12px}
+  .bpad button{height:48px;font-size:19px}
 }
 
 /* 跳转定位后的高亮 */
@@ -1047,6 +1261,7 @@ input,textarea{font-family:inherit}
           <p class="desk-sub" id="deskSub">还没有记录，从今天开始吧。</p>
         </header>
 
+        <div class="desk-actions">
         <button class="desk-primary" id="deskWrite">
           <span class="dp-ico">
             <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
@@ -1062,6 +1277,16 @@ input,textarea{font-family:inherit}
             <svg width="9" height="15" viewBox="0 0 9 15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 1.5 7 7.5l-5.5 6"/></svg>
           </span>
         </button>
+        <button class="desk-bill" id="deskBill" aria-label="记一笔">
+          <span class="db-ico">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4.2 7.6A2.2 2.2 0 0 1 6.4 5.4h11.2a2.2 2.2 0 0 1 2.2 2.2v9a2.2 2.2 0 0 1-2.2 2.2H6.4a2.2 2.2 0 0 1-2.2-2.2z"/>
+              <path d="M4.2 9.4h15.6"/><circle cx="16.2" cy="14" r="1.15" fill="currentColor" stroke="none"/>
+            </svg>
+          </span>
+          <span class="db-text">记一笔</span>
+        </button>
+        </div>
 
         <div class="desk-body">
           <div class="tiles" id="deskTiles">
@@ -1363,6 +1588,55 @@ input,textarea{font-family:inherit}
     </div>
   </section>
 
+  <!-- ============ 8.5 记账（账目独立于日记，入口在首页主按钮右侧） ============ -->
+  <section class="screen page" id="screen-bills">
+    <header class="nav">
+      <button class="nav-btn nav-back" id="btnBillsBack" aria-label="返回">
+        <svg width="11" height="19" viewBox="0 0 11 19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 1.5 2 9.5l7.5 8"/></svg>
+      </button>
+      <span class="nav-title">记账</span>
+      <button class="nav-btn right link-green" id="btnBillsAdd">记一笔</button>
+    </header>
+    <div class="scroll">
+      <div class="bill-inner" id="billInner"></div>
+    </div>
+  </section>
+
+  <!-- 记一笔：自定义数字键盘，全程不弹系统键盘 -->
+  <section class="screen page" id="screen-billedit">
+    <header class="nav">
+      <button class="nav-btn nav-back" id="btnBillCancel">取消</button>
+      <span class="nav-title" id="billEditTitle">记一笔</span>
+      <button class="nav-btn right link-green" id="btnBillSave" disabled>保存</button>
+    </header>
+    <div class="bpad-body">
+      <div class="bpad-amt"><span class="cur">¥</span><span id="billAmount" class="dim">0</span></div>
+      <div class="bpad-date">
+        <button id="billDateBtn">
+          <span class="bpd-ico">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3.6" y="5.2" width="16.8" height="15.2" rx="2.6"/>
+              <path d="M3.6 10h16.8"/><path d="M8.4 3.2v3.6M15.6 3.2v3.6"/>
+            </svg>
+          </span>
+          <span id="billDateText">今天</span>
+          <span class="bpd-caret">
+            <svg width="9" height="9" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M1.6 3.4 5 6.8l3.4-3.4"/></svg>
+          </span>
+        </button>
+      </div>
+      <div class="bpad-cats" id="billCatPick"></div>
+      <input id="billNote" class="bpad-note" type="text" placeholder="备注（可选）" maxlength="30" autocomplete="off">
+      <div class="bpad-hint" id="billHint"></div>
+      <div class="bpad" id="billPad">
+        <button data-bk="1">1</button><button data-bk="2">2</button><button data-bk="3">3</button>
+        <button data-bk="4">4</button><button data-bk="5">5</button><button data-bk="6">6</button>
+        <button data-bk="7">7</button><button data-bk="8">8</button><button data-bk="9">9</button>
+        <button data-bk=".">.</button><button data-bk="0">0</button><button data-bk="del" class="fn">删除</button>
+      </div>
+    </div>
+  </section>
+
   <!-- ============ 9. 主导航：底部标签栏（≥900px 变左侧栏） ============ -->
   <nav class="tabbar" id="tabbar">
     <span class="brand">
@@ -1454,6 +1728,24 @@ input,textarea{font-family:inherit}
       <div class="dialog-text" id="dialogText"></div>
       <div class="dialog-inputs" id="dialogInputs" style="display:none"></div>
       <div class="dialog-btns" id="dialogBtns"></div>
+    </div>
+    <!-- 记在哪天：年月日三列滚轮 -->
+    <div class="dpick" id="billDateSheet" style="display:none">
+      <div class="dp-head">
+        <button class="dp-cancel" id="billDateCancel">取消</button>
+        <span class="dp-title">记在哪天</span>
+        <button class="dp-ok" id="billDateOk">确定</button>
+      </div>
+      <div class="dp-wrap">
+        <div class="dp-cols" id="billDateCols">
+          <div class="dp-col" data-k="y"></div>
+          <div class="dp-col" data-k="m"></div>
+          <div class="dp-col" data-k="d"></div>
+        </div>
+        <div class="dp-band"></div>
+        <div class="dp-fade t"></div>
+        <div class="dp-fade b"></div>
+      </div>
     </div>
   </div>
 
@@ -1864,6 +2156,9 @@ function handleBackKey() {
   if ($('#screen-composer').classList.contains('active')) { $('#btnCancelCompose').click(); return true; }
   if ($('#screen-search').classList.contains('active')) { $('#btnSearchBack').click(); return true; }
   if ($('#screen-stats').classList.contains('active')) { $('#btnStatsBack').click(); return true; }
+  // 记账：先退「记一笔」，再退账单页（顺序和视觉层级一致）
+  if ($('#screen-billedit').classList.contains('active')) { $('#btnBillCancel').click(); return true; }
+  if ($('#screen-bills').classList.contains('active')) { $('#btnBillsBack').click(); return true; }
   // 从首页磁贴跳进的标签页：返回键回首页，而不是直接把 App 退掉
   // （从底部栏切进来的不拦，保持"再按一次退出"的老行为）
   if (State.tab !== 'home' && State.tabVia === 'tile') { switchTab('home', 'tab'); return true; }
@@ -2147,7 +2442,7 @@ var ImageProc = {
    ========================================================================== */
 var Store = (function () {
   var DB_NAME = 'wechat-diary';
-  var DB_VER = 2;
+  var DB_VER = 3;
   var LS_PREFIX = 'wd_';
   var backend = null;
   var mode = 'idb';          // 'idb' | 'local'
@@ -2173,6 +2468,14 @@ var Store = (function () {
         if (!db.objectStoreNames.contains('audio')) {
           var as = db.createObjectStore('audio', { keyPath: 'id' });
           as.createIndex('entryId', 'entryId', { unique: false });
+        }
+        // DB_VER 3：账目独立仓库。刻意不塞进 entries —— 日记那套渲染/统计
+        // （时间线、相册、热力图、连续天数）全部按"一条记录就是一篇日记"写死，
+        // 混进来就得在十几处加分支；独立仓库则一行日记代码都不用改。
+        if (!db.objectStoreNames.contains('bills')) {
+          var bst = db.createObjectStore('bills', { keyPath: 'id' });
+          bst.createIndex('at', 'at', { unique: false });
+          bst.createIndex('dayKey', 'dayKey', { unique: false });
         }
       };
       req.onsuccess = function () { resolve(req.result); };
@@ -2246,6 +2549,21 @@ var Store = (function () {
     listAudios: function () {
       var t = this.db.transaction('audio', 'readonly');
       return reqP(t.objectStore('audio').getAll());
+    },
+    /* 账目：独立仓库，不清空、不参与 clear() —— 删日记不该顺手把账本也抹掉 */
+    listBills: function () {
+      var t = this.db.transaction('bills', 'readonly');
+      return reqP(t.objectStore('bills').getAll());
+    },
+    putBill: function (b) {
+      var t = this.db.transaction('bills', 'readwrite');
+      t.objectStore('bills').put(b);
+      return txDone(t);
+    },
+    deleteBill: function (id) {
+      var t = this.db.transaction('bills', 'readwrite');
+      t.objectStore('bills').delete(id);
+      return txDone(t);
     },
     /** 只清空日记及其图片/语音，保留封面 / 头像等个人资料图 */
     clear: function () {
@@ -2358,6 +2676,18 @@ var Store = (function () {
       });
       return Promise.resolve(out);
     },
+    /* 账目：降级模式下整份 JSON 存一个键，账目通常只有几百条，压不成问题 */
+    listBills: function () { return Promise.resolve(lsGet('bills', [])); },
+    putBill: function (b) {
+      var list = lsGet('bills', []);
+      var i = list.findIndex(function (x) { return x.id === b.id; });
+      if (i >= 0) list[i] = b; else list.push(b);
+      return lsSet('bills', list) ? Promise.resolve() : Promise.reject(new Error('quota'));
+    },
+    deleteBill: function (id) {
+      var list = lsGet('bills', []).filter(function (x) { return x.id !== id; });
+      return lsSet('bills', list) ? Promise.resolve() : Promise.reject(new Error('quota'));
+    },
     clear: function () {
       var keys = [];
       try {
@@ -2388,7 +2718,7 @@ var Store = (function () {
           mode = 'local';
         }).catch(function () {
           // 最后兜底：纯内存（本次会话有效，刷新即丢）
-          var mem = { entries: [], images: {}, audios: {} };
+          var mem = { entries: [], images: {}, audios: {}, bills: [] };
           backend = {
             init: function () { return Promise.resolve(); },
             listEntries: function () { return Promise.resolve(mem.entries.slice()); },
@@ -2409,6 +2739,16 @@ var Store = (function () {
             putAudio: function (r) { mem.audios[r.id] = r; return Promise.resolve(); },
             deleteAudio: function (id) { delete mem.audios[id]; return Promise.resolve(); },
             listAudios: function () { return Promise.resolve(Object.keys(mem.audios).map(function (k) { return mem.audios[k]; })); },
+            listBills: function () { return Promise.resolve(mem.bills.slice()); },
+            putBill: function (b) {
+              var i = mem.bills.findIndex(function (x) { return x.id === b.id; });
+              if (i >= 0) mem.bills[i] = b; else mem.bills.push(b);
+              return Promise.resolve();
+            },
+            deleteBill: function (id) {
+              mem.bills = mem.bills.filter(function (x) { return x.id !== id; });
+              return Promise.resolve();
+            },
             clear: function () { mem.entries = []; mem.images = {}; mem.audios = {}; return Promise.resolve(); }
           };
           mode = 'memory';
@@ -2472,6 +2812,15 @@ var Store = (function () {
     },
     listAudios: function () { return backend.listAudios(); },
 
+    /* ---------- 账目 ---------- */
+    listBills: function () {
+      return backend.listBills().then(function (list) {
+        return (list || []).sort(function (a, b) { return b.at - a.at; });
+      });
+    },
+    saveBill: function (bill) { return backend.putBill(bill); },
+    deleteBill: function (id) { return backend.deleteBill(id); },
+
     /* ---------- 估算占用 ---------- */
     /**
      * 图片字节 + 日记文字字节。
@@ -2512,7 +2861,8 @@ var DEFAULT_META = {
   coverHideOverlay: false,  // 关闭封面原有遮罩渐变层
   coverHideTitle: false,    // 隐藏封面标题/副标题/统计等文本层
   mapProvider: 'amap',       // 地名反查服务商：amap / qq / baidu
-  mapKey: ''                // 对应服务商的 Web 服务 Key，空则只用 Nominatim 兜底
+  mapKey: '',               // 对应服务商的 Web 服务 Key，空则只用 Nominatim 兜底
+  lastBillCat: 'food'       // 上次记账用的分类，下次「记一笔」直接落在这里
 };
 var Meta = {
   data: null,
@@ -2920,7 +3270,13 @@ var State = {
   lockOnSuccess: null,  // 验证通过后的动作，目前用于「验证后开启密码验证」
   pinBuffer: '',
   tempPin: '',
-  hiddenAt: 0
+  hiddenAt: 0,
+  /* 记账：账目列表与「记一笔」的临时录入状态（都不进 State.entries） */
+  bills: [],
+  billInput: '',        // 当前输入的金额字符串，如 "12.5"
+  billCat: 'food',      // 当前选中的分类
+  billDay: 0,           // 记在哪天：当天零点的毫秒时间戳（0 = 还没初始化）
+  editingBillId: null   // 非空 = 正在改这一笔
 };
 
 /* ---------------- 主容器：标签切换 ---------------- */
@@ -3336,11 +3692,27 @@ function renderTimeline() {
 
   var html = '';
   var lastYear = null;
+  var lastDay = null;
+  // 当天支出：dayKey 就是当天零点的时间戳，直接拿来对，不用再转一次日期
+  var billByDay = {};
+  (State.bills || []).forEach(function (b) {
+    billByDay[b.dayKey] = (billByDay[b.dayKey] || 0) + (b.amountFen || 0);
+  });
   list.forEach(function (e) {
     var d = new Date(e.createdAt);
     if (d.getFullYear() !== lastYear) {
       lastYear = d.getFullYear();
+      lastDay = null;                   // 换年时后面必然换天，别让年份行下面缺日期行
       html += '<div class="year-divider">' + lastYear + '年</div>';
+    }
+    var dk = dayStart(d.getTime());
+    if (dk !== lastDay) {
+      lastDay = dk;
+      var sum = billByDay[dk] || 0;
+      html += '<div class="tl-day" data-day="' + dk + '">' +
+        '<b>' + (d.getMonth() + 1) + '月' + d.getDate() + '日 · ' + WEEK[d.getDay()] + '</b>' +
+        (sum ? '<span class="tl-day-bill"><em>支出</em>¥' + fenText(sum) + '</span>' : '') +
+        '</div>';
     }
     var imgs = e.images || [];
     var auds = e.audios || [];
@@ -3689,6 +4061,544 @@ function renderDesktop() {
   hydrateImages(wrap);
   var more = $('#drMore');
   if (more) more.addEventListener('click', function () { gotoPost(e.id); });
+}
+
+/* ==========================================================================
+   记账  账目与日记完全解耦
+   —— 数据在独立的 bills 仓库；这里只负责"记一笔"和"看账"，
+      不参与 renderTimeline / 相册 / 热力图 / 连续天数那一整套日记口径。
+   ========================================================================== */
+/**
+ * 分类图标：手绘线性图标，规格与全站磁贴一致
+ * （24 视框 / stroke 1.7 / 圆头圆角 / 颜色吃 currentColor），不用 emoji ——
+ * 一是各系统 emoji 字形差异太大（安卓与 iOS 完全是两套画风），
+ * 二是 emoji 是彩色位图，和这套墨蓝线性图标摆一起会明显打架。
+ */
+var BILL_CATS = [
+  { id: 'food',    name: '餐饮', svg:
+    // 只留碗身和碗沿。
+    // 第一版加了热气，21px 下两缕热气正好落在眼睛位置，成了张笑脸；
+    // 第二版换成斜插的筷子，又和碗沿连成了一个 ✓。两样都去掉了——
+    // 图标本身只要不误读就行，"餐饮"这两个字本来就摆在下面。
+    '<path d="M3.9 11.5h16.2"/>' +
+    '<path d="M5.6 11.5c.2 3.8 2.8 6.6 6.4 6.6s6.2-2.8 6.4-6.6"/>' },
+  { id: 'traffic', name: '交通', svg:
+    '<rect x="5.2" y="4.4" width="13.6" height="12.2" rx="2.4"/>' +
+    '<path d="M5.2 11.4h13.6"/>' +
+    '<circle cx="8.8" cy="17.9" r="1.3"/><circle cx="15.2" cy="17.9" r="1.3"/>' },
+  { id: 'shop',    name: '购物', svg:
+    '<path d="M5.8 8.4h12.4l-1 10.2a1.6 1.6 0 0 1-1.6 1.4H8.4a1.6 1.6 0 0 1-1.6-1.4z"/>' +
+    '<path d="M9.2 8.4V6.9a2.8 2.8 0 0 1 5.6 0v1.5"/>' },
+  { id: 'daily',   name: '日用', svg:
+    // 洗衣液/日化瓶。原来画的是提篮，缩小后和「购物」的袋子几乎分不出来
+    '<path d="M10.2 3.8h3.6v2.5l1.5 2.2v10.2a1.7 1.7 0 0 1-1.7 1.7h-3.2a1.7 1.7 0 0 1-1.7-1.7V8.5l1.5-2.2z"/>' +
+    '<path d="M9.4 12.4h5.2"/>' },
+  { id: 'fun',     name: '娱乐', svg:
+    '<rect x="3.4" y="8.2" width="17.2" height="8.8" rx="4.2"/>' +
+    '<path d="M7.6 11.1v3.4"/><path d="M5.9 12.8h3.4"/>' +
+    '<circle cx="15.7" cy="11.9" r=".95" fill="currentColor" stroke="none"/>' +
+    '<circle cx="17.4" cy="13.9" r=".95" fill="currentColor" stroke="none"/>' },
+  { id: 'med',     name: '医疗', svg:
+    '<rect x="4.2" y="4.2" width="15.6" height="15.6" rx="4.4"/>' +
+    '<path d="M12 8.5v7"/><path d="M8.5 12h7"/>' },
+  { id: 'study',   name: '学习', svg:
+    '<path d="M12 7.4C10.4 6 8.2 5.4 5.6 5.4v11.2c2.6 0 4.8.6 6.4 2 1.6-1.4 3.8-2 6.4-2V5.4c-2.6 0-4.8.6-6.4 2z"/>' +
+    '<path d="M12 7.4v11.2"/>' },
+  { id: 'house',   name: '居住', svg:
+    '<path d="M4 10.6 12 4.2l8 6.4"/>' +
+    '<path d="M6.2 9.5v9.3h11.6V9.5"/>' +
+    '<path d="M10.2 18.8v-4.4h3.6v4.4"/>' },
+  { id: 'gift',    name: '人情', svg:
+    '<rect x="4.2" y="9.4" width="15.6" height="4.2" rx="1.2"/>' +
+    '<path d="M6.2 13.6v5.6h11.6v-5.6"/><path d="M12 9.4v9.8"/>' +
+    '<path d="M12 9.4C11.2 6.6 7.4 6.2 7.4 8.5c0 1.7 2.6 1.2 4.6.9z"/>' +
+    '<path d="M12 9.4c.8-2.8 4.6-3.2 4.6-.9 0 1.7-2.6 1.2-4.6.9z"/>' },
+  { id: 'other',   name: '其他', svg:
+    '<path d="M6.6 12h.01M12 12h.01M17.4 12h.01" stroke-width="2.6"/>' }
+];
+var BILL_CAT_MAP = {};
+BILL_CATS.forEach(function (c) { BILL_CAT_MAP[c.id] = c; });
+function billCat(id) { return BILL_CAT_MAP[id] || BILL_CAT_MAP.other; }
+/** 取某个分类的图标 SVG；size 默认 20（列表 20 / 选择器 21 都够清晰） */
+function catIcon(id, size) {
+  var n = size || 20;
+  return '<svg width="' + n + '" height="' + n + '" viewBox="0 0 24 24" fill="none" ' +
+    'stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' +
+    billCat(id).svg + '</svg>';
+}
+
+/**
+ * 分 → 「1,234.50」。
+ * 金额全程用整数分存储：0.1 + 0.2 !== 0.3，累加一多就会出现 0.30000000000000004，
+ * 一旦落库就得做数据迁移，所以小数只在展示这一层出现。
+ */
+function fenText(fen) {
+  var p = (Math.abs(Math.round(fen || 0)) / 100).toFixed(2).split('.');
+  p[0] = p[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  return p.join('.');
+}
+function dayStart(ts) {
+  var d = new Date(ts);
+  d.setHours(0, 0, 0, 0);
+  return d.getTime();
+}
+
+/* ---------------- 记在哪天：年月日滚轮 ---------------- */
+/* 三列都是原生滚动 + scroll-snap，滚到哪格算哪格；单项高度 40px 是 CSS 和 JS 共用的常数 */
+var DP = { y: 0, m: 0, d: 0, years: [], i: {}, cols: {}, itemH: 40, backup: 0, raf: 0, todo: {} };
+
+function billDateLabel(ts) {
+  var t = dayStart(ts || Date.now()), today = dayStart(Date.now());
+  var diff = Math.round((today - t) / 86400000);
+  if (diff === 0) return '今天';
+  if (diff === 1) return '昨天';
+  if (diff === 2) return '前天';
+  var d = new Date(t);
+  var s = (d.getMonth() + 1) + '月' + d.getDate() + '日';
+  // 跨年了才带年份，今年的账目不用多占四个字
+  if (d.getFullYear() !== new Date().getFullYear()) s = d.getFullYear() + '年' + s;
+  return s;
+}
+/** 年份候选：从最早一笔账目那年起，最少往前留一年，到今年为止 */
+function dpYears() {
+  var nowY = new Date().getFullYear(), min = nowY - 1;
+  (State.bills || []).forEach(function (b) {
+    var y = new Date(b.at).getFullYear();
+    if (y < min) min = y;
+  });
+  var out = [];
+  for (var y = min; y <= nowY; y++) out.push(y);
+  return out;
+}
+/** 月份候选：今年只列到当月，避免记到未来 */
+function dpMonthList(y) {
+  var now = new Date();
+  var n = (y >= now.getFullYear()) ? now.getMonth() + 1 : 12;
+  var out = [];
+  for (var m = 1; m <= n; m++) out.push(m);
+  return out;
+}
+/** 日候选：当月天数，碰上当月只到今天就收住 */
+function dpDayList(y, m) {
+  var now = new Date();
+  var n = new Date(y, m, 0).getDate();
+  if (y === now.getFullYear() && m === now.getMonth() + 1) n = Math.min(n, now.getDate());
+  var out = [];
+  for (var d = 1; d <= n; d++) out.push(d);
+  return out;
+}
+/** 填一列并滚到选中项 */
+function dpSet(kind, list, unit, sel) {
+  var col = DP.cols[kind];
+  if (!col) return;
+  col.innerHTML = list.map(function (v) {
+    return '<div class="dp-cell">' + v + '<span class="u">' + unit + '</span></div>';
+  }).join('');
+  var i = list.indexOf(sel);
+  if (i < 0) i = 0;
+  col.scrollTop = i * DP.itemH;
+  DP.i[kind] = i;
+  var cells = col.children;
+  for (var k = 0; k < cells.length; k++) cells[k].classList.toggle('on', k === i);
+}
+/** 读出某一列当前停在格数 */
+function dpIndex(kind) {
+  var col = DP.cols[kind];
+  var i = Math.round(col.scrollTop / DP.itemH);
+  return Math.max(0, Math.min(col.children.length - 1, i));
+}
+/** 滚动后同步选中格；改年/月会连带重建下一级，并把越界的日收回到月末 */
+function dpSync(kind) {
+  if (!DP.cols[kind] || !DP.cols[kind].children.length) return;
+  var i = dpIndex(kind);
+  if (DP.i[kind] === i) return;
+  DP.i[kind] = i;
+  var cells = DP.cols[kind].children;
+  for (var k = 0; k < cells.length; k++) cells[k].classList.toggle('on', k === i);
+  if (kind === 'y') {
+    var y = DP.years[i];
+    if (y !== DP.y) {
+      DP.y = y;
+      var ms = dpMonthList(y);
+      if (ms.indexOf(DP.m) < 0) DP.m = ms[ms.length - 1];
+      var ds = dpDayList(y, DP.m);
+      if (ds.indexOf(DP.d) < 0) DP.d = ds[ds.length - 1];
+      dpSet('m', ms, '月', DP.m);
+      dpSet('d', ds, '日', DP.d);
+    }
+  } else if (kind === 'm') {
+    DP.m = dpMonthList(DP.y)[i];
+    var ds2 = dpDayList(DP.y, DP.m);
+    if (ds2.indexOf(DP.d) < 0) DP.d = ds2[ds2.length - 1];
+    dpSet('d', ds2, '日', DP.d);
+  } else {
+    DP.d = dpDayList(DP.y, DP.m)[i];
+  }
+  State.billDay = dayStart(new Date(DP.y, DP.m - 1, DP.d).getTime());
+  refreshBillPad();
+}
+function openBillDateSheet() {
+  var base = new Date(State.billDay || dayStart(Date.now()));
+  DP.backup = State.billDay || dayStart(Date.now());
+  DP.years = dpYears();
+  DP.y = base.getFullYear();
+  DP.m = base.getMonth() + 1;
+  DP.d = base.getDate();
+  // 进来的这一天可能比"最早一笔账目"还早（新建时），补进候选里
+  if (DP.years.indexOf(DP.y) < 0) { DP.years.push(DP.y); DP.years.sort(function (a, b) { return a - b; }); }
+  DP.i = {};
+  ['y', 'm', 'd'].forEach(function (k) { DP.cols[k] = $('#billDateCols .dp-col[data-k="' + k + '"]'); });
+  var sheet = $('#billDateSheet');
+  sheet.style.display = '';
+  $('#actionSheet').style.display = 'none';
+  $('#dialog').style.display = 'none';
+  dpSet('y', DP.years, '年', DP.y);
+  dpSet('m', dpMonthList(DP.y), '月', DP.m);
+  dpSet('d', dpDayList(DP.y, DP.m), '日', DP.d);
+  requestAnimationFrame(function () {
+    // 面板刚从 display:none 出来，滚动位置在这帧再校准一次，免得停在第一格
+    ['y', 'm', 'd'].forEach(function (k) {
+      var col = DP.cols[k];
+      if (col && DP.i[k] >= 0) col.scrollTop = DP.i[k] * DP.itemH;
+    });
+    $('#mask').classList.add('show');
+  });
+}
+
+function loadBills() {
+  return Store.listBills().then(function (list) {
+    State.bills = list;
+    renderBills();
+    syncTimelineBills();
+  });
+}
+
+/**
+ * 只补时间线日期行上的支出徽标，不重绘整条时间线。
+ * 重绘会把时间线滚回顶部（保存账目时用户往往正从时间线过来），
+ * 而这里要改的只是那几个 .tl-day 的右半边。
+ */
+function syncTimelineBills() {
+  var rows = $$('#timeline .tl-day');
+  if (!rows.length) return;
+  var map = {};
+  (State.bills || []).forEach(function (b) {
+    map[b.dayKey] = (map[b.dayKey] || 0) + (b.amountFen || 0);
+  });
+  rows.forEach(function (el) {
+    var sum = map[el.getAttribute('data-day')] || 0;
+    var tag = el.querySelector('.tl-day-bill');
+    if (sum) {
+      if (!tag) {
+        tag = document.createElement('span');
+        tag.className = 'tl-day-bill';
+        el.appendChild(tag);
+      }
+      tag.innerHTML = '<em>支出</em>¥' + fenText(sum);
+    } else if (tag) {
+      tag.parentNode.removeChild(tag);
+    }
+  });
+}
+
+/** 本月账目汇总：合计 / 笔数 / 日均 / 分类占比 */
+function billMonthAgg(now) {
+  var y = now.getFullYear(), m = now.getMonth();
+  var list = (State.bills || []).filter(function (b) {
+    var d = new Date(b.at);
+    return d.getFullYear() === y && d.getMonth() === m;
+  });
+  var total = 0, byCat = {};
+  list.forEach(function (b) {
+    var v = b.amountFen || 0;
+    total += v;
+    byCat[b.cat] = (byCat[b.cat] || 0) + v;
+  });
+  // 日均按"本月已过天数"算（含今天），拿 30 天做分母会把月初的数字算得偏小
+  var days = now.getDate();
+  return {
+    list: list, total: total, count: list.length,
+    avg: days ? Math.round(total / days) : 0,
+    byCat: Object.keys(byCat).map(function (k) {
+      return { cat: k, fen: byCat[k] };
+    }).sort(function (a, b) { return b.fen - a.fen; })
+  };
+}
+
+/**
+ * 统计页的「记账」分区。
+ * 日记统计看的是"写了多少"，账目看的是"花在哪"，两者共用一套 .chart-card / .stat-rows 骨架，
+ * 所以放在同一页而不是再开第五个 tab。
+ */
+function billStatSection() {
+  var all = State.bills || [];
+  if (!all.length) {
+    return '<div class="stat-sec">' +
+      statHead('记账', '还没有账目') +
+      '<div class="chart-card"><div class="bill-empty">' +
+        '从首页「记一笔」开始记支出，这里会按天汇成柱状图。' +
+      '</div></div>' +
+    '</div>';
+  }
+  var now = new Date();
+  var agg = billMonthAgg(now);
+  var days = now.getDate();
+  // 本月逐日支出：下标 0 = 1 号
+  var daily = [];
+  for (var i = 0; i < days; i++) daily.push(0);
+  agg.list.forEach(function (b) {
+    var d = new Date(b.at).getDate();
+    if (d >= 1 && d <= days) daily[d - 1] += (b.amountFen || 0);
+  });
+  var maxD = Math.max.apply(null, daily) || 1;
+
+  // 柱帽：天数少时逐天标；天数多时只标 1 号和 5 的倍数，31 个数字全铺会糊成一片
+  var bars = daily.map(function (fen, i) {
+    var day = i + 1;
+    var h = Math.round(fen / maxD * 100);
+    var label = (days <= 10 || day === 1 || day % 5 === 0) ? day : '';
+    var tip = (now.getMonth() + 1) + '月' + day + '日 · ' + (fen ? '¥' + fenText(fen) : '没花钱');
+    return '<div class="bar-col" title="' + escapeHtml(tip) + '">' +
+      '<div class="bar-track"><div class="bar' + (fen ? ' has' : '') +
+        '" style="height:' + (fen ? Math.max(h, 2) : 0) + '%"></div></div>' +
+      '<div class="bar-cap">' + label + '</div>' +
+    '</div>';
+  }).join('');
+
+  // 花得最多的一天 / 最大一笔 / 有账目的天数（全部时间）
+  var topDay = null;
+  var byDay = {};
+  agg.list.forEach(function (b) { byDay[b.dayKey] = (byDay[b.dayKey] || 0) + (b.amountFen || 0); });
+  Object.keys(byDay).forEach(function (k) {
+    if (!topDay || byDay[k] > topDay.fen) topDay = { k: Number(k), fen: byDay[k] };
+  });
+  var bigOne = agg.list.slice().sort(function (a, b) { return (b.amountFen || 0) - (a.amountFen || 0); })[0];
+  var allDays = {};
+  all.forEach(function (b) { allDays[b.dayKey] = 1; });
+
+  return '<div class="stat-sec">' +
+    statHead('记账', (now.getMonth() + 1) + ' 月') +
+    '<div class="stat-cards money">' +
+      '<div class="stat-card"><div class="stat-num">¥' + fenText(agg.total) + '</div><div class="stat-cap">本月支出</div></div>' +
+      '<div class="stat-card"><div class="stat-num">' + agg.count + '<small>笔</small></div><div class="stat-cap">本月笔数</div></div>' +
+      '<div class="stat-card"><div class="stat-num">¥' + fenText(agg.avg) + '</div><div class="stat-cap">日均</div></div>' +
+    '</div>' +
+    '<div class="chart-card">' +
+      '<div class="chart-title">本月每日支出<span>最高 ¥' + fenText(maxD) + ' · 共 ' + agg.count + ' 笔</span></div>' +
+      '<div class="bars bars-day">' + bars + '</div>' +
+    '</div>' +
+    '<div class="stat-rows">' +
+      statRow('花得最多的一天',
+        topDay ? ((new Date(topDay.k).getMonth() + 1) + '月' + new Date(topDay.k).getDate() + '日 · ¥' + fenText(topDay.fen)) : '—', '', true) +
+      statRow('最大一笔',
+        bigOne ? billCat(bigOne.cat).name + ' ¥' + fenText(bigOne.amountFen) +
+          (bigOne.note ? ' · ' + bigOne.note : '') : '—', '', true) +
+      statRow('记账天数',
+        Object.keys(allDays).length + ' 天 · 共 ' + all.length + ' 笔', '', true) +
+    '</div>' +
+  '</div>';
+}
+
+function renderBills() {
+  var inner = $('#billInner');
+  if (!inner) return;
+  var now = new Date();
+  var agg = billMonthAgg(now);
+  var html =
+    '<div class="bill-sum">' +
+      '<div class="bs-label">' + (now.getMonth() + 1) + ' 月支出</div>' +
+      '<div class="bs-num"><small>¥</small>' + fenText(agg.total) + '</div>' +
+      '<div class="bs-sub">' +
+        (agg.count ? '共 ' + agg.count + ' 笔 · 日均 ¥' + fenText(agg.avg) : '本月还没有记录') +
+      '</div>' +
+    '</div>';
+
+  if (!(State.bills || []).length) {
+    inner.innerHTML = html + '<div class="bill-empty">还没有账目。<br>点右上角「记一笔」，记下今天的花销。</div>';
+    return;
+  }
+
+  // 分类占比：只统计本月；本月还没记账时不出这一段，免得摆一排 0
+  if (agg.count) {
+    html += '<div class="bill-sec"><div class="bill-sec-head"><b>花在哪了</b><span>本月</span></div>' +
+      '<div class="bill-cats">';
+    agg.byCat.forEach(function (c) {
+      var pct = agg.total ? Math.round(c.fen / agg.total * 100) : 0;
+      html += '<div class="bill-cat">' +
+        '<div class="bc-row">' +
+          '<span class="bc-name">' + catIcon(c.cat, 18) + '<b>' + escapeHtml(billCat(c.cat).name) + '</b></span>' +
+          '<span class="bc-amt">¥' + fenText(c.fen) + '</span>' +
+          '<span class="bc-pct">' + pct + '%</span>' +
+        '</div>' +
+        '<div class="bc-bar"><i style="width:' + Math.max(2, pct) + '%"></i></div>' +
+      '</div>';
+    });
+    html += '</div></div>';
+  }
+
+  // 明细：按天分组，新的一天排前面
+  var groups = {}, order = [];
+  (State.bills || []).forEach(function (b) {
+    var k = b.dayKey || dayStart(b.at);
+    if (!groups[k]) { groups[k] = []; order.push(k); }
+    groups[k].push(b);
+  });
+  order.sort(function (a, b) { return b - a; });
+
+  html += '<div class="bill-sec"><div class="bill-sec-head"><b>明细</b><span>全部 ' + State.bills.length + ' 笔</span></div>';
+  order.forEach(function (k) {
+    var arr = groups[k];
+    var sum = arr.reduce(function (s, b) { return s + (b.amountFen || 0); }, 0);
+    var d = new Date(k);
+    var label = d.getFullYear() + '年' + (d.getMonth() + 1) + '月' + d.getDate() + '日 · ' + WEEK[d.getDay()];
+    html += '<div class="bill-day">' +
+      '<div class="bill-day-head"><b>' + label + '</b><span class="bdh-sum">¥' + fenText(sum) + '</span></div>';
+    arr.forEach(function (b) {
+      var c = billCat(b.cat);
+      html += '<div class="bill-item" data-bid="' + b.id + '">' +
+        '<span class="bi-ico">' + catIcon(b.cat, 20) + '</span>' +
+        '<span class="bi-main">' +
+          '<span class="bi-cat">' + escapeHtml(c.name) + '</span>' +
+          (b.note ? '<span class="bi-note">' + escapeHtml(b.note) + '</span>' : '') +
+        '</span>' +
+        '<span class="bi-amt">-¥' + fenText(b.amountFen) + '</span>' +
+      '</div>';
+    });
+    html += '</div>';
+  });
+  html += '</div>';
+
+  inner.innerHTML = html;
+}
+
+/* ---------------- 记一笔 ---------------- */
+function billInputFen() {
+  var v = State.billInput;
+  if (!v) return 0;
+  var n = parseFloat(v);
+  return isFinite(n) ? Math.round(n * 100) : 0;
+}
+
+function refreshBillPad() {
+  var el = $('#billAmount');
+  if (!el) return;
+  el.textContent = State.billInput || '0';
+  el.classList.toggle('dim', !State.billInput);
+  $('#btnBillSave').disabled = !(billInputFen() > 0);
+  $$('#billCatPick .bpad-cat').forEach(function (b) {
+    b.classList.toggle('on', b.getAttribute('data-cat') === State.billCat);
+  });
+  var dt = $('#billDateText');
+  if (dt) dt.textContent = billDateLabel(State.billDay || dayStart(Date.now()));
+}
+
+function renderBillCatPick() {
+  var wrap = $('#billCatPick');
+  if (!wrap) return;
+  wrap.innerHTML = BILL_CATS.map(function (c) {
+    return '<button class="bpad-cat" data-cat="' + c.id + '">' +
+      '<span class="bpc-ico">' + catIcon(c.id, 21) + '</span>' +
+      '<span class="bpc-name">' + escapeHtml(c.name) + '</span>' +
+    '</button>';
+  }).join('');
+}
+
+/**
+ * 打开「记一笔」。
+ * @param {object|null} bill 传了就进入编辑（金额、分类、备注回填）
+ */
+function openBillEditor(bill) {
+  State.editingBillId = bill ? bill.id : null;
+  State.billInput = bill ? String((bill.amountFen || 0) / 100) : '';
+  State.billCat = bill ? bill.cat : (Meta.data.lastBillCat || 'food');
+  // 记在哪天：改已有账目就落在原日期上，新建默认今天
+  State.billDay = bill ? dayStart(bill.at) : dayStart(Date.now());
+  $('#billEditTitle').textContent = bill ? '修改这一笔' : '记一笔';
+  $('#billNote').value = bill ? (bill.note || '') : '';
+  // 录的时候顺手给一眼本月进度，比留一整块空白有用
+  var agg = billMonthAgg(new Date());
+  var hintEl = $('#billHint');
+  if (hintEl) hintEl.textContent = agg.count ? '本月已记 ¥' + fenText(agg.total) + ' · ' + agg.count + ' 笔' : '';
+  renderBillCatPick();
+  refreshBillPad();
+  showScreen('#screen-billedit');
+}
+
+function billKeydown(k) {
+  var v = State.billInput;
+  if (k === 'del') {
+    State.billInput = v.slice(0, -1);
+  } else if (k === '.') {
+    if (v.indexOf('.') >= 0) return;          // 只允许一个小数点
+    State.billInput = v ? v + '.' : '0.';
+  } else {
+    var dot = v.indexOf('.');
+    if (dot >= 0) {
+      if (v.length - dot > 2) return;         // 最多两位小数（分）
+    } else {
+      if (v.replace(/^0+(?=\d)/, '').length >= 7) return;  // 整数最多 7 位，够用了
+      if (v === '0') v = '';
+    }
+    State.billInput = v + k;
+  }
+  refreshBillPad();
+}
+
+function saveBillFromEditor() {
+  var fen = billInputFen();
+  if (!(fen > 0)) { toast('先输入金额'); return; }
+  var old = State.editingBillId
+    ? (State.bills || []).filter(function (b) { return b.id === State.editingBillId; })[0]
+    : null;
+  var now = Date.now();
+  // 编辑时保留原发生时间：改金额不该顺手把日期也改掉
+  var at = old ? old.at : (function () {
+    var nowD = new Date(now);
+    var d = new Date(State.billDay || dayStart(now));
+    // 日期是用户选的，具体钟点用当下时间——同一天里按录入先后排序，不会全挤在 00:00
+    d.setHours(nowD.getHours(), nowD.getMinutes(), nowD.getSeconds(), 0);
+    return d.getTime();
+  })();
+  var bill = {
+    id: old ? old.id : uid(),
+    amountFen: fen,
+    cat: State.billCat,
+    at: at,
+    dayKey: dayStart(at),
+    note: ($('#billNote').value || '').trim(),
+    createdAt: old ? (old.createdAt || at) : now
+  };
+  $('#billNote').blur();
+  Store.saveBill(bill).then(function () {
+    // 记住上次的分类，下次打开直接落在常用项上
+    Meta.save({ lastBillCat: State.billCat });
+    return loadBills();
+  }).then(function () {
+    hideScreen('#screen-billedit');
+    renderBillPadReset();
+    toast(old ? '已修改' : '已记下 ¥' + fenText(fen));
+  }).catch(function () { toast('保存失败，可能空间不足'); });
+}
+function renderBillPadReset() {
+  State.billInput = '';
+  State.editingBillId = null;
+}
+
+function deleteBillAsk(id) {
+  var b = (State.bills || []).filter(function (x) { return x.id === id; })[0];
+  if (!b) return;
+  openDialog({
+    title: '删除这一笔？',
+    text: billCat(b.cat).name + ' ¥' + fenText(b.amountFen) + (b.note ? '（' + escapeHtml(b.note) + '）' : ''),
+    buttons: [
+      { label: '取消' },
+      {
+        label: '删除', style: 'danger', onClick: function () {
+          Store.deleteBill(id).then(loadBills).then(function () { toast('已删除'); });
+        }
+      }
+    ]
+  });
 }
 
 /* ---------------- 相册 ---------------- */
@@ -4193,6 +5103,8 @@ function renderStats() {
         statRow('句式习惯', commaText, markText ? ' · ' + markText : '') +
       '</div>' +
     '</div>' +
+    // ④ 记账：和日记同库同源的另一条线，所以并入同一页
+    billStatSection() +
     '<div class="stat-note">统计只在本机计算，不会上传任何数据。</div>';
 
   // 热力图：默认停在最右（最近的时间），要看更早的横向滑；
@@ -4225,6 +5137,15 @@ function renderStats() {
   var bm = $('#statInner .bars-month');
   if (bm) {
     bm.addEventListener('click', function (ev) {
+      var col = ev.target && ev.target.closest ? ev.target.closest('.bar-col') : null;
+      if (col && col.title) toast(col.title);
+    });
+  }
+
+  // 每日支出的柱子：一根一天，点一下报那天花了多少
+  var bd = $('#statInner .bars-day');
+  if (bd) {
+    bd.addEventListener('click', function (ev) {
       var col = ev.target && ev.target.closest ? ev.target.closest('.bar-col') : null;
       if (col && col.title) toast(col.title);
     });
@@ -4677,9 +5598,9 @@ function openSheet(items) {
  * 导出路径先按平台给静态兜底，原生端再用 Filesystem.getUri() 取真实目录校正。
  */
 /* 网页兜底版本：原生包以 App.getInfo() 读到的 versionName 为准，这里只是读不到插件时的退路 */
-var APP_FALLBACK_VERSION = '2.10.2';
+var APP_FALLBACK_VERSION = '2.11';
 /* 构建日期：打包当天由打包脚本固化进此常量，不是打开「关于」弹窗当天 */
-var APP_BUILD_DATE = '2026-11-25';
+var APP_BUILD_DATE = '2026-12-03';
 
 function openInfoDialog() {
   var APP_ID = 'com.chenchang.diary';
@@ -4811,11 +5732,18 @@ function openDialog(opts) {
   requestAnimationFrame(function () { $('#mask').classList.add('show'); });
 }
 function closeMask() {
+  // 日期滚轮没点「确定」就关了（点遮罩 / 返回键）＝取消，日期退回打开前那天
+  if (DP.backup) {
+    State.billDay = DP.backup;
+    DP.backup = 0;
+    refreshBillPad();
+  }
   $('#mask').classList.remove('show');
   clearTimeout(maskTimer);
   maskTimer = setTimeout(function () {
     $('#actionSheet').style.display = 'none';
     $('#dialog').style.display = 'none';
+    $('#billDateSheet').style.display = 'none';
   }, 240);
 }
 
@@ -5236,15 +6164,25 @@ function buildBackup(opts) {
       });
     }));
   }).then(function (full) {
-    return {
-      app: 'wechat-diary',
-      schema: 1,
-      exportedAt: new Date().toISOString(),
-      includeAudio: includeAudio,
-      profile: { nickname: Meta.data.nickname, sign: Meta.data.sign },
-      entryCount: full.length,
-      entries: full
-    };
+    /*
+     * 账目一起带走。
+     * 不带的话，用户导出备份、换机恢复之后账本是空的 —— 而且当场看不出来，
+     * 等他攒了两个月才发现找不回来。bills 是独立的仓库，老备份里没有这个字段，
+     * 导入端按"字段不存在就跳过"处理即可。
+     */
+    return Store.listBills().then(function (bills) {
+      return {
+        app: 'wechat-diary',
+        schema: 1,
+        exportedAt: new Date().toISOString(),
+        includeAudio: includeAudio,
+        profile: { nickname: Meta.data.nickname, sign: Meta.data.sign },
+        entryCount: full.length,
+        entries: full,
+        billCount: (bills || []).length,
+        bills: bills || []
+      };
+    });
   });
 }
 /**
@@ -5612,16 +6550,19 @@ function askImportPassphrase(payload) {
 }
 
 function confirmImport(data) {
+  var billN = Array.isArray(data.bills) ? data.bills.length : 0;
   openDialog({
     title: '导入备份',
-    text: '共 ' + data.entries.length + ' 篇日记。导入会合并到现有日记中（相同 ID 覆盖）。',
+    text: '共 ' + data.entries.length + ' 篇日记' +
+      (billN ? '、' + billN + ' 笔账目' : '') +
+      '。导入会合并到现有数据中（相同 ID 覆盖）。',
     buttons: [
       { label: '取消' },
       {
         label: '导入', style: 'primary', onClick: function () {
           doImport(data).then(function (n) {
-            toast('已导入 ' + n + ' 篇日记');
-            return loadHome();
+            toast('已导入 ' + n + ' 篇日记' + (billN ? '、' + billN + ' 笔账目' : ''));
+            return loadHome().then(loadBills);
           }).catch(function () { toast('导入失败，可能空间不足'); });
         }
       }
@@ -5759,7 +6700,23 @@ function doImport(data) {
         });
       }).then(function () { count++; });
     });
-  }, Promise.resolve()).then(function () { return count; });
+  }, Promise.resolve()).then(function () {
+    // 账目：老备份里没有 bills 字段，Array.isArray 直接挡住，不报错也不影响日记导入
+    return (Array.isArray(data.bills) ? data.bills : []).reduce(function (chain, b) {
+      return chain.then(function () {
+        var at = b.at || (b.dayKey ? b.dayKey + 43200000 : Date.now());
+        return Store.saveBill({
+          id: b.id || uid(),
+          amountFen: Math.round(b.amountFen || 0),   // 手改过的备份可能是小数，一律回到整数分
+          cat: BILL_CAT_MAP[b.cat] ? b.cat : 'other',
+          at: at,
+          dayKey: b.dayKey || dayStart(at),
+          note: b.note || '',
+          createdAt: b.createdAt || at
+        });
+      });
+    }, Promise.resolve());
+  }).then(function () { return count; });
 }
 
 /* ==========================================================================
@@ -6069,6 +7026,66 @@ function bindEvents() {
     else if (go === 'search') openSearch();
     else if (go === 'stats') { renderStats(); showScreen('#screen-stats'); }
     else if (go === 'backup') pickExportFormat();
+  });
+
+  /* --- 记账 --- */
+  $('#deskBill').addEventListener('click', function () {
+    showScreen('#screen-bills');
+    loadBills();
+  });
+  $('#btnBillsBack').addEventListener('click', function () { hideScreen('#screen-bills'); });
+  $('#btnBillsAdd').addEventListener('click', function () { openBillEditor(null); });
+  $('#btnBillCancel').addEventListener('click', function () { hideScreen('#screen-billedit'); });
+  $('#btnBillSave').addEventListener('click', saveBillFromEditor);
+  $('#billCatPick').addEventListener('click', function (ev) {
+    var b = ev.target.closest('[data-cat]');
+    if (!b) return;
+    State.billCat = b.getAttribute('data-cat');
+    refreshBillPad();
+  });
+  // 自定义数字键盘：全程不弹系统键盘，省掉"切数字页"那一步
+  $('#billPad').addEventListener('click', function (ev) {
+    var b = ev.target.closest('[data-bk]');
+    if (!b) return;
+    billKeydown(b.getAttribute('data-bk'));
+  });
+  $('#billNote').addEventListener('keydown', function (ev) {
+    if (ev.key === 'Enter') { ev.preventDefault(); this.blur(); }
+  });
+  $('#billDateBtn').addEventListener('click', openBillDateSheet);
+  $('#billDateOk').addEventListener('click', function () {
+    // 按最终停留位置再对齐一次，滚动惯性还没停稳时也不会记错天
+    ['y', 'm', 'd'].forEach(function (k) { DP.i[k] = -1; dpSync(k); });
+    DP.backup = 0;            // 已确认，closeMask 不要再回退
+    refreshBillPad();
+    closeMask();
+  });
+  $('#billDateCancel').addEventListener('click', closeMask);
+  // scroll 不冒泡，只能挂捕获阶段；同一帧里多列一起动就一起同步
+  $('#billDateCols').addEventListener('scroll', function (ev) {
+    var col = ev.target;
+    if (!col || !col.getAttribute) return;
+    var kind = col.getAttribute('data-k');
+    if (!kind || DP.cols[kind] !== col) return;
+    DP.todo[kind] = 1;
+    if (DP.raf) return;
+    DP.raf = requestAnimationFrame(function () {
+      DP.raf = 0;
+      var todo = DP.todo;
+      DP.todo = {};
+      ['y', 'm', 'd'].forEach(function (k) { if (todo[k]) dpSync(k); });
+    });
+  }, true);
+  $('#billInner').addEventListener('click', function (ev) {
+    var it = ev.target.closest('[data-bid]');
+    if (!it) return;
+    var id = it.getAttribute('data-bid');
+    var b = (State.bills || []).filter(function (x) { return x.id === id; })[0];
+    if (!b) return;
+    openSheet([
+      { label: '修改这一笔', onClick: function () { openBillEditor(b); } },
+      { label: '删除', danger: true, onClick: function () { deleteBillAsk(id); } }
+    ]);
   });
 
   /* --- 时间线导航（写日记 / 设置） --- */
@@ -6928,6 +7945,9 @@ function boot() {
     }
     return loadHome();
   }).then(function () {
+    // 账目单独加载，失败不影响进入日记（老库升级 / 降级到 localStorage 都要能进）
+    return loadBills().catch(function () {});
+  }).then(function () {
     if (Meta.data.showCover === false) afterCover();
     else showCover();
     $('#app').classList.remove('booting');
@@ -6966,6 +7986,12 @@ window.__diary__ = {
   openCameraSheet: openCameraSheet, bindCameraButton: bindCameraButton,
   pickImages: pickImages, pickCamera: pickCamera,
   GeoLoc: GeoLoc, openLocationDialog: openLocationDialog,
+  /* 记账：给自动化测试直接调，避免在测试里另写一套金额/分类逻辑 */
+  BILL_CATS: BILL_CATS, loadBills: loadBills, renderBills: renderBills,
+  openBillEditor: openBillEditor, saveBillFromEditor: saveBillFromEditor,
+  billKeydown: billKeydown, fenText: fenText,
+  openBillDateSheet: openBillDateSheet, billDateLabel: billDateLabel, DP: DP,
+  billStatSection: billStatSection, syncTimelineBills: syncTimelineBills,
   CAMERA_LONG_MS: CAMERA_LONG_MS, COVER_BASE_H: COVER_BASE_H,
   /**
    * 测试专用：不走输入框，直接以纯文本发一篇**新**日记。

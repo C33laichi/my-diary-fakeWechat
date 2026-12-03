@@ -669,7 +669,8 @@ try {
              text: document.getElementById('statInner').textContent.replace(/\\s/g, '') }; })()`);
   check('三张数字卡（篇/张/连续天数）',
     st.cards.length === 3 && st.cards[0] === '1篇' && st.cards[1] === '1张' && st.cards[2] === '1天', st.cards.join(' | '));
-  check('分三段：概况 / 节奏 / 内容', st.sections.join('/') === '概况/节奏/内容', st.sections.join('/'));
+  // 第四段「记账」是随账目功能加的：日记统计和账目统计共用这一页，不再单开 tab
+  check('分四段：概况 / 节奏 / 内容 / 记账', st.sections.join('/') === '概况/节奏/内容/记账', st.sections.join('/'));
   check('月度柱状图 12 根（近 12 个月）', st.bars === 12);
   check('有记录的月份被点亮', st.filled === 1);
   // ★ 写作热力图：按整年铺开，周数随该年周一/周日边界浮动（52~54 周），每周 7 天；
