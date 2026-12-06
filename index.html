@@ -267,6 +267,62 @@ input,textarea{font-family:inherit}
 .loc-row .loc-label{flex:1;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .loc-row.has-loc{color:var(--text)}
 
+/* ============================================================
+   心情：发布页一排表情 / 时间线小图标 / 统计页色带，共用一套 5 档色阶
+   色阶按"好 → 差"排列：绿 → 浅绿 → 灰 → 橙 → 红。
+   中间那档刻意用中性灰，因为"一般"不该被涂成任何情绪色。
+   ============================================================ */
+:root{ --c5:#2FA76B; --c4:#79B87C; --c3:#A9A9A9; --c2:#D4904A; --c1:#C4605B; }
+[data-theme="dark"]{ --c5:#43C286; --c4:#8FCE92; --c3:#8A8A8E; --c2:#E0A163; --c1:#D9736E; }
+
+/* 发布页：一行 5 个，点一下选中，再点取消 */
+.mood-row{display:flex;align-items:center;gap:8px;margin:2px 0 13px;padding:0}
+.mood-row .mood-cap{flex:none;font-size:13px;color:var(--sub);margin-right:2px}
+.mood-row .mood-opts{display:flex;flex:1;align-items:center;justify-content:space-between;gap:4px}
+.mood-btn{
+  flex:1;height:48px;display:flex;align-items:center;justify-content:center;
+  border:0;background:none;padding:0;border-radius:14px;color:var(--sub);
+  transition:color .16s ease,background .16s ease,transform .12s ease;
+}
+.mood-btn svg{width:31px;height:31px}
+.mood-btn.on{background:var(--fill)}
+.mood-btn:active{transform:scale(.9)}
+/* 没选中时一律灰度，否则五张脸同时上色像调色盘 */
+.mood-btn{color:var(--sub)}
+.mood-btn.on.m5{color:var(--c5)} .mood-btn.on.m4{color:var(--c4)}
+.mood-btn.on.m3{color:var(--c3)} .mood-btn.on.m2{color:var(--c2)}
+.mood-btn.on.m1{color:var(--c1)}
+
+/* 时间线：昵称后面一枚小图标，跟着档位着色 */
+.post-mood{display:inline-flex;align-items:center;margin-left:7px;vertical-align:-2px;color:var(--sub)}
+.post-mood svg{width:16px;height:16px;stroke-width:2.1}
+.post-mood.m5{color:var(--c5)} .post-mood.m4{color:var(--c4)}
+.post-mood.m3{color:var(--c3)} .post-mood.m2{color:var(--c2)}
+.post-mood.m1{color:var(--c1)}
+
+/* 统计页：30 天色带 + 5 档分布 */
+.mood-band{display:flex;gap:3px;margin:0 0 10px}
+.mood-band i{flex:1;height:24px;border-radius:3px;background:var(--fill)}
+.mood-band i.m5{background:var(--c5)} .mood-band i.m4{background:var(--c4)}
+.mood-band i.m3{background:var(--c3)} .mood-band i.m2{background:var(--c2)}
+.mood-band i.m1{background:var(--c1)}
+.mood-week{display:flex;justify-content:space-between;font-size:11.5px;color:var(--sub);margin:-2px 0 12px}
+.mood-dist{display:flex;flex-direction:column;gap:2px}
+.mood-dist-row{display:flex;align-items:center;gap:9px;padding:6px 0}
+.mood-dist-row .md-ico{flex:none;width:19px;height:19px;display:flex;color:var(--sub)}
+.mood-dist-row .md-ico svg{width:19px;height:19px}
+.mood-dist-row .md-ico.m5{color:var(--c5)} .mood-dist-row .md-ico.m4{color:var(--c4)}
+.mood-dist-row .md-ico.m3{color:var(--c3)} .mood-dist-row .md-ico.m2{color:var(--c2)}
+.mood-dist-row .md-ico.m1{color:var(--c1)}
+.mood-dist-row .md-nm{flex:none;width:38px;font-size:13px;color:var(--text)}
+.mood-dist-row .md-bar{flex:1;height:6px;border-radius:3px;background:var(--fill);overflow:hidden}
+.mood-dist-row .md-bar i{display:block;height:100%;border-radius:3px;background:var(--c3)}
+.mood-dist-row .md-bar i.m5{background:var(--c5)} .mood-dist-row .md-bar i.m4{background:var(--c4)}
+.mood-dist-row .md-bar i.m3{background:var(--c3)} .mood-dist-row .md-bar i.m2{background:var(--c2)}
+.mood-dist-row .md-bar i.m1{background:var(--c1)}
+.mood-dist-row .md-cnt{flex:none;width:46px;text-align:right;font-size:12.5px;color:var(--sub);font-variant-numeric:tabular-nums}
+.mood-empty{padding:14px 0 4px;text-align:center;font-size:13px;color:var(--sub)}
+
 /* 九宫格图片 */
 .pgrid{display:grid;gap:4px;margin-top:8px}
 .pgrid.n1{grid-template-columns:1fr;max-width:210px}
@@ -1419,6 +1475,12 @@ input,textarea{font-family:inherit}
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.1-7-11a7 7 0 1 1 14 0c0 4.9-7 11-7 11z"/><circle cx="12" cy="10" r="2.6"/></svg>
         <span class="loc-label" id="locLabel">添加位置</span>
       </button>
+      <!-- 心情：5 个表情直接铺开，点一下选中、再点取消。不弹窗、不进二级页，
+           因为它是可选装饰，多一次点击就等于劝退。 -->
+      <div class="mood-row" id="moodRow">
+        <span class="mood-cap">心情</span>
+        <div class="mood-opts" id="moodOpts"></div>
+      </div>
       <div class="cgrid" id="composerGrid"></div>
       <div class="audio-block">
         <button class="audio-add" id="btnRecord" type="button">
@@ -3251,6 +3313,7 @@ var State = {
   draftImages: [],      // [{id, blob, w, h, url}]
   draftAudios: [],      // [{id, blob, mime, duration(ms), size}]
   draftLocation: '',    // 本篇日记的位置文字（可定位反查或手填）
+  draftMood: 0,         // 本篇的心情档位 1~5，0 = 没选
   textOnly: false,      // 本次发布只写文字（长按时间线相机进来的），不显示配图入口
   viewerList: [],
   viewerIndex: 0,
@@ -3754,6 +3817,9 @@ function renderTimeline() {
         '<div class="post-main">' +
           '<div class="post-name">' + escapeHtml(Meta.data.nickname || '我') +
             (e.location ? '<span class="post-loc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.1-7-11a7 7 0 1 1 14 0c0 4.9-7 11-7 11z"/><circle cx="12" cy="10" r="2.6"/></svg>' + escapeHtml(e.location) + '</span>' : '') +
+            ((Number(e.mood) >= 1 && Number(e.mood) <= 5)
+              ? '<span class="post-mood m' + e.mood + '" title="' + moodName(Number(e.mood)) + '">' + moodIcon(Number(e.mood)) + '</span>'
+              : '') +
           '</div>' +
           textHtml +
           gridHtml +
@@ -5087,6 +5153,9 @@ function renderStats() {
         statRow('最长空档',
           dayKeys.length < 2 ? '—' : (gapMax === 0 ? '没有空档' : gapMax + ' 天'), '', true) +
       '</div>' +
+      // 心情：位置放在节奏段末尾 —— 它画的是一条时间轴（最近 30 天），
+      // 和上面的时段/星期柱一样回答"什么时候"，而不是"写了什么"
+      moodStatCard(list) +
     '</div>' +
     // ③ 内容：在写什么（只看得到「写了什么」，不解释「为什么」）
     '<div class="stat-sec">' +
@@ -5139,6 +5208,15 @@ function renderStats() {
     bm.addEventListener('click', function (ev) {
       var col = ev.target && ev.target.closest ? ev.target.closest('.bar-col') : null;
       if (col && col.title) toast(col.title);
+    });
+  }
+
+  // 心情色带：一格一天，点一下报那天是什么心情（手机没有 hover，title 摸不到）
+  var mb = $('#statInner .mood-band');
+  if (mb) {
+    mb.addEventListener('click', function (ev) {
+      var c = ev.target;
+      if (c && c.title) toast(c.title);
     });
   }
 
@@ -5598,9 +5676,9 @@ function openSheet(items) {
  * 导出路径先按平台给静态兜底，原生端再用 Filesystem.getUri() 取真实目录校正。
  */
 /* 网页兜底版本：原生包以 App.getInfo() 读到的 versionName 为准，这里只是读不到插件时的退路 */
-var APP_FALLBACK_VERSION = '2.11';
+var APP_FALLBACK_VERSION = '2.12';
 /* 构建日期：打包当天由打包脚本固化进此常量，不是打开「关于」弹窗当天 */
-var APP_BUILD_DATE = '2026-12-03';
+var APP_BUILD_DATE = '2026-12-06';
 
 function openInfoDialog() {
   var APP_ID = 'com.chenchang.diary';
@@ -5747,6 +5825,135 @@ function closeMask() {
   }, 240);
 }
 
+/* ---------------- 心情 ----------------
+ * 5 档，值越大越好：5 很好 / 4 不错 / 3 一般 / 2 低落 / 1 糟糕。
+ * 存进 entry 就是一个 1~5 的整数，没记就是 0（旧数据里根本没有这个字段）。
+ * 不建索引、不改 DB_VER —— 条目量级几百，统计时全量遍历就够。
+ */
+var MOODS = [
+  { v: 5, name: '很好' },
+  { v: 4, name: '不错' },
+  { v: 3, name: '一般' },
+  { v: 2, name: '低落' },
+  { v: 1, name: '糟糕' }
+];
+function moodName(v) {
+  var m = MOODS.filter(function (x) { return x.v === v; })[0];
+  return m ? m.name : '';
+}
+/**
+ * 一张 24 视框的线性表情。
+ *
+ * 五档靠**两处**结构区分，不只靠嘴的弧度 —— 27px 下曲率差一点点根本看不出来：
+ *   很好：弯眼（^ ^）+ 大弧笑      → 唯一会"眯眼"的一档
+ *   不错：圆点眼 + 上扬弧
+ *   一般：圆点眼 + 直线（这档最好认，因为唯一没有弧度）
+ *   低落：短横眼（眼皮半垂）+ 下弯弧
+ *   糟糕：短横眼 + 八字眉 + 深下弯弧
+ * 眼睛一共三种画法（弯 / 点 / 横），配上嘴的四种弧度，五张脸两两之间至少差两处。
+ * 表情包那套（腮红、泪珠、星星眼）不进来：跟全站 1.7 描边的线性图标不是一套语言。
+ */
+function moodIcon(v) {
+  var eye, mouth;
+  if (v >= 5) {
+    eye = '<path d="M7.8 9.5c.7-1.1 1.8-1.1 2.5 0"/><path d="M13.7 9.5c.7-1.1 1.8-1.1 2.5 0"/>';
+    mouth = '<path d="M7.3 13.2c1.2 2.9 3 4.3 4.7 4.3s3.5-1.4 4.7-4.3"/>';
+  } else if (v === 4) {
+    eye = '<circle cx="9.1" cy="9.8" r="1.05" fill="currentColor" stroke="none"/>' +
+          '<circle cx="14.9" cy="9.8" r="1.05" fill="currentColor" stroke="none"/>';
+    mouth = '<path d="M7.9 13.9c1.1 2.3 2.6 3.4 4.1 3.4s3-1.1 4.1-3.4"/>';
+  } else if (v === 3) {
+    eye = '<circle cx="9.1" cy="9.8" r="1.05" fill="currentColor" stroke="none"/>' +
+          '<circle cx="14.9" cy="9.8" r="1.05" fill="currentColor" stroke="none"/>';
+    mouth = '<path d="M8.9 15.2h6.2"/>';
+  } else if (v === 2) {
+    // 眼皮半垂：两条短横线代替圆点，是"低落"和"不错"最省事的区别
+    eye = '<path d="M8.1 9.9h2.1"/><path d="M13.8 9.9h2.1"/>';
+    mouth = '<path d="M7.9 17.1c1.1-2.3 2.6-3.4 4.1-3.4s3 1.1 4.1 3.4"/>';
+  } else {
+    eye = '<path d="M8.1 10.6h2.1"/><path d="M13.8 10.6h2.1"/>' +
+          // 八字眉：两条短斜线，内低外高。全五档只有这一张有眉毛。
+          // 眉毛和眼睛之间必须留够空隙（2.4 个单位），29px 下挨太近会糊成一团黑
+          '<path d="M7.9 7.2l2.2 1"/><path d="M16.1 7.2l-2.2 1"/>';
+    mouth = '<path d="M7.3 18c1.2-2.9 3-4.3 4.7-4.3s3.5 1.4 4.7 4.3"/>';
+  }
+  return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" ' +
+    'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+    '<circle cx="12" cy="12" r="9"/>' + eye + mouth + '</svg>';
+}
+/** 发布页那一排：整行重绘最省心（只有 5 个节点，不吃性能） */
+function renderMoodRow() {
+  var box = $('#moodOpts');
+  if (!box) return;
+  box.innerHTML = MOODS.map(function (m) {
+    var on = State.draftMood === m.v;
+    return '<button class="mood-btn m' + m.v + (on ? ' on' : '') + '" type="button" ' +
+      'data-mood="' + m.v + '" aria-label="' + m.name + '" aria-pressed="' + (on ? 'true' : 'false') + '">' +
+      moodIcon(m.v) + '</button>';
+  }).join('');
+}
+/** 点一下选中；再点同一档就取消 —— 什么都不选也是一种状态 */
+function toggleMood(v) {
+  State.draftMood = (State.draftMood === v) ? 0 : v;
+  renderMoodRow();
+}
+/**
+ * 统计页的心情卡：近 30 天色带 + 5 档分布。
+ * 色带按天聚合（同一天多篇取平均后四舍五入），因为一天一格，画不下第二篇。
+ */
+function moodStatCard(list) {
+  var nowD = new Date();
+  nowD.setHours(0, 0, 0, 0);
+  var todayKey = nowD.getTime();
+  var daySum = {}, dayN = {}, cnt = {}, total = 0, days30 = 0;
+  (list || []).forEach(function (e) {
+    var v = Math.round(Number(e.mood) || 0);
+    if (!(v >= 1 && v <= 5)) return;
+    total++;
+    var k = startOfDay(e.createdAt);
+    daySum[k] = (daySum[k] || 0) + v;
+    dayN[k] = (dayN[k] || 0) + 1;
+    cnt[v] = (cnt[v] || 0) + 1;
+  });
+
+  var cells = '';
+  for (var i = 29; i >= 0; i--) {
+    var key = todayKey - i * 86400000;
+    var n = dayN[key] || 0;
+    var v = n ? Math.round(daySum[key] / n) : 0;
+    if (n) days30++;
+    var d = new Date(key);
+    var tip = (d.getMonth() + 1) + '月' + d.getDate() + '日 · ' +
+      (n ? moodName(v) + (n > 1 ? '（' + n + ' 篇平均）' : '') : '没记心情');
+    cells += '<i' + (v ? ' class="m' + v + '"' : '') + ' title="' + escapeHtml(tip) + '"></i>';
+  }
+
+  var body;
+  if (!total) {
+    body = '<div class="mood-empty">还没记过心情。写日记时点一排笑脸，这里就会有颜色。</div>';
+  } else {
+    body = '<div class="mood-dist">' + MOODS.map(function (m) {
+      var n = cnt[m.v] || 0;
+      var w = Math.round(n / total * 100);
+      return '<div class="mood-dist-row">' +
+        '<span class="md-ico m' + m.v + '">' + moodIcon(m.v) + '</span>' +
+        '<span class="md-nm">' + m.name + '</span>' +
+        '<span class="md-bar"><i class="m' + m.v + '" style="width:' + w + '%"></i></span>' +
+        '<span class="md-cnt">' + (n ? n + ' · ' + w + '%' : '—') + '</span>' +
+        '</div>';
+    }).join('') + '</div>';
+  }
+
+  return '<div class="chart-card">' +
+    '<div class="chart-title">心情<span>' +
+      (total ? '近 30 天记了 ' + days30 + ' 天 · 共 ' + total + ' 篇' : '还没有记录') +
+    '</span></div>' +
+    '<div class="mood-band">' + cells + '</div>' +
+    '<div class="mood-week"><span>30 天前</span><span>今天</span></div>' +
+    body +
+    '</div>';
+}
+
 /* ---------------- 发布 / 编辑 ---------------- */
 /**
  * 打开发布页。
@@ -5758,6 +5965,8 @@ function openComposer(entry, opts) {
   State.editingId = entry ? entry.id : null;
   State.draftImages = [];
   State.draftLocation = entry ? (entry.location || '') : '';
+  // 心情跟位置一样属于"这篇的属性"，编辑时必须原样带回，否则保存一次就被抹掉
+  State.draftMood = entry ? (Number(entry.mood) || 0) : 0;
   // 编辑已有日记时一律允许配图（那篇本来可能就有图）
   State.textOnly = !!opts.textOnly && !entry;
   $('#composerTitle').textContent = entry ? '编辑日记' : (State.textOnly ? '写文字' : '写日记');
@@ -5799,6 +6008,7 @@ function openComposer(entry, opts) {
   Promise.all([job, audioJob]).then(function () {
     renderComposerGrid();
     renderLocationRow();
+    renderMoodRow();
     showScreen('#screen-composer');
     setTimeout(function () { if (!entry) $('#composerText').focus(); }, 320);
   });
@@ -6049,6 +6259,7 @@ function publishCore(text, imgs, audios, location) {
         images: keepIds,
         audios: keepAudioIds,
         location: location || '',
+        mood: State.draftMood || 0,
         createdAt: (old && old.createdAt) ? old.createdAt : now,
         updatedAt: old ? now : 0
       };
@@ -6058,6 +6269,7 @@ function publishCore(text, imgs, audios, location) {
       State.draftImages = [];
       State.draftAudios = [];
       State.draftLocation = '';
+      State.draftMood = 0;
       // 这篇的时间如果落在当前筛选之外（比如正筛着 9 月、现在发的是 10 月），
       // 就把筛选放开 —— 否则发表后切回时间线看不到它，像是没发出去
       ensureVisibleInFilter((old && old.createdAt) ? old.createdAt : now);
@@ -6695,6 +6907,13 @@ function doImport(data) {
           images: ids,
           audios: audioIds,
           location: e.location || '',
+          // 心情必须在这里显式接一手：doImport 是**白名单重建**，不是整条照抄，
+          // 漏一行就等于"导出带着、导入丢掉"，而且当场看不出来（换机恢复后才发现全空）。
+          // 老备份没有这个字段 → 0；手改过的备份可能写成字符串或越界值，一律夹回 1~5 或 0。
+          mood: (function () {
+            var v = Math.round(Number(e.mood) || 0);
+            return (v >= 1 && v <= 5) ? v : 0;
+          })(),
           createdAt: e.createdAt || Date.now(),
           updatedAt: e.updatedAt || 0
         });
@@ -7224,6 +7443,13 @@ function bindEvents() {
   });
   $('#btnPublish').addEventListener('click', publish);
   $('#btnLocation').addEventListener('click', openLocationDialog);
+  // 心情：整行一个委托，点哪张脸就选哪档；再点同一张取消
+  $('#moodRow').addEventListener('click', function (ev) {
+    var btn = ev.target && ev.target.closest ? ev.target.closest('[data-mood]') : null;
+    if (!btn) return;
+    var v = Number(btn.getAttribute('data-mood'));
+    if (v >= 1 && v <= 5) toggleMood(v);
+  });
 
   /* --- 语音：录音按钮 + 全局委托（发布页草稿与时间线共用一套 DOM 约定） --- */
   $('#btnRecord').addEventListener('click', function () {
@@ -7992,6 +8218,9 @@ window.__diary__ = {
   billKeydown: billKeydown, fenText: fenText,
   openBillDateSheet: openBillDateSheet, billDateLabel: billDateLabel, DP: DP,
   billStatSection: billStatSection, syncTimelineBills: syncTimelineBills,
+  /* 心情 */
+  MOODS: MOODS, moodIcon: moodIcon, moodName: moodName,
+  renderMoodRow: renderMoodRow, toggleMood: toggleMood, moodStatCard: moodStatCard,
   CAMERA_LONG_MS: CAMERA_LONG_MS, COVER_BASE_H: COVER_BASE_H,
   /**
    * 测试专用：不走输入框，直接以纯文本发一篇**新**日记。
