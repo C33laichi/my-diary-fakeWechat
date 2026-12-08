@@ -176,6 +176,31 @@ input,textarea{font-family:inherit}
 .tl-day .tl-day-bill em{font-style:normal;font-size:11.5px;color:var(--sub);margin-right:4px}
 /* 一天里最后一篇：收掉卡片下半边的空白，别让日期行看着悬空 */
 .tl-day + .post{padding-top:6px}
+
+/* 置顶：收起时只占一条横框（像微信那种一行提示条），左边图钉 + 篇数，
+   点一下就地展开成几行，再点收起。不换页、不弹窗，也不把时间流顶下去。 */
+.pin-bar{padding:2px 14px 10px}
+.pin-box{background:var(--card);border-radius:12px;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+.pin-head{
+  display:flex;align-items:center;gap:7px;width:100%;height:44px;padding:0 12px;
+  font-size:13px;color:var(--text);text-align:left;
+}
+.pin-head>svg{width:13px;height:13px;flex:none;color:var(--green)}
+.pin-head .pin-n{font-size:12.5px;color:var(--sub)}
+.pin-head .pin-arrow{margin-left:auto;width:14px;height:14px;flex:none;color:var(--sub);transition:transform .18s}
+.pin-head:active{opacity:.6}
+.pin-box.open .pin-arrow{transform:rotate(180deg)}
+.pin-list{border-top:1px solid var(--line)}
+.pin-row{display:flex;align-items:center;gap:8px;height:44px;padding:0 12px;color:var(--text)}
+.pin-row+.pin-row{border-top:1px solid var(--line)}
+.pin-row:active{background:var(--fill)}
+.pin-row span{flex:1;min-width:0;font-size:13px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.pin-row time{flex:none;font-size:11.5px;color:var(--sub)}
+.pin-more{
+  flex:none;width:22px;height:22px;display:flex;align-items:center;justify-content:center;
+  color:var(--sub);font-size:15px;line-height:1;
+}
+.pin-more:active{opacity:.55}
 /* ---------------- 时间筛选条（时间线 / 相册共用） ----------------
    做成最多三行 chip：年份 → 该年有记录的月份 → 该月有记录的日期。
    每一级只在"确实有分支"时出现（只有一年不摆年份行、某年只有一个月就直接摆日期）。
@@ -1440,6 +1465,7 @@ input,textarea{font-family:inherit}
             <div class="me-stat" id="meStat"></div>
           </div>
         </div>
+        <div class="pin-bar" id="pinBar" hidden></div>
         <div class="timebar" id="tlTimebar" hidden></div>
         <div class="timeline" id="timeline"></div>
       </div>
@@ -2924,7 +2950,11 @@ var DEFAULT_META = {
   coverHideTitle: false,    // 隐藏封面标题/副标题/统计等文本层
   mapProvider: 'amap',       // 地名反查服务商：amap / qq / baidu
   mapKey: '',               // 对应服务商的 Web 服务 Key，空则只用 Nominatim 兜底
-  lastBillCat: 'food'       // 上次记账用的分类，下次「记一笔」直接落在这里
+  lastBillCat: 'food',      // 上次记账用的分类，下次「记一笔」直接落在这里
+  // 置顶的日记：**只存 id**，不往 entry 上写字段。
+  // 这样日记内容归日记、置顶归界面：改一篇日记不会覆盖掉置顶，
+  // 备份也不会带它（换机后重新置顶一次）。数组顺序 = 显示顺序。
+  pinnedIds: []
 };
 var Meta = {
   data: null,
@@ -3301,6 +3331,7 @@ var State = {
   galFilter: { y: null, m: null, d: null },
   tlIdx: null,      // 最近一次算出的年月日索引，点击 chip 时复用
   galIdx: null,
+  pinOpen: false,   // 置顶横框是否展开（不持久化，每次进来默认收起）
   heatYear: null,   // 热力图当前查看的年份；null = 当前自然年
   /**
    * 当前标签是怎么进来的：'tile'（首页桌面磁贴）/ 'tab'（底部标签栏）。
@@ -3721,6 +3752,73 @@ function normalizeFilter(f, idx) {
   }
 }
 
+/**
+ * 一张日记卡片的 HTML。
+ * 时间流和置顶区共用这一份 —— 两处必须长得一模一样，
+ * 各写一份的话早晚会改一头忘一头（比如新加的心情图标只在时间流里出现）。
+ * @param pinned 为真时在昵称行最右挂一枚「置顶」标记
+ */
+function buildPostCard(e) {
+  var imgs = e.images || [];
+  var auds = e.audios || [];
+  var gridHtml = '';
+  if (imgs.length) {
+    gridHtml = '<div class="' + gridClass(imgs.length) + '">' + imgs.map(function (iid, i) {
+      var ratio = (e._ratios && e._ratios[i]) || '1';
+      var single = imgs.length === 1 && e._ratios && e._ratios[0];
+      return '<a class="ph" href="javascript:;" data-view="' + e.id + '" data-index="' + i + '"' +
+        (single ? ' style="aspect-ratio:' + ratio + '"' : '') + '>' +
+        '<img data-img="' + iid + '" alt=""></a>';
+    }).join('') + '</div>';
+  }
+  // 语音：时长异步从 Store 读（entry 里只存 id），渲染完由 hydrateAudios 回填
+  var audioHtml = '';
+  if (auds.length) {
+    audioHtml = '<div class="post-audio">' + auds.map(function (aid) {
+      return '<div class="audio-row" data-voice-row="' + aid + '">' +
+        '<button class="audio-play" data-audio-play="' + aid + '" type="button" aria-label="播放">▶</button>' +
+        '<div class="audio-bar" data-audio-seek="' + aid + '"><i></i></div>' +
+        '<span class="audio-meta" data-voice-time="' + aid + '">…</span>' +
+        '</div>';
+    }).join('') + '</div>';
+  }
+
+  // 正文：按原文换行显示。
+  // ⚠️ 折叠与否**不能**在渲染时靠数 \n 决定（见 syncPostFold）：数出来的是逻辑行，
+  //    而 CSS 的 -webkit-line-clamp 数的是**视觉行**（长段落会自动折行，两者能差好几倍）。
+  //    这里先把全文以展开态铺出去，等整批插入 DOM 后由 syncPostFold() 量真实行数再折。
+  var textHtml = '';
+  if (e.text) {
+    textHtml = '<div class="post-text" data-text-id="' + e.id + '">' +
+      TextFmt.toHtml(e.text) + '</div>';
+  }
+
+  return '<article class="post" data-id="' + e.id + '">' +
+    postAvatarHtml() +
+    '<div class="post-main">' +
+      '<div class="post-name">' + escapeHtml(Meta.data.nickname || '我') +
+        (e.location ? '<span class="post-loc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.1-7-11a7 7 0 1 1 14 0c0 4.9-7 11-7 11z"/><circle cx="12" cy="10" r="2.6"/></svg>' + escapeHtml(e.location) + '</span>' : '') +
+        ((Number(e.mood) >= 1 && Number(e.mood) <= 5)
+          ? '<span class="post-mood m' + e.mood + '" title="' + moodName(Number(e.mood)) + '">' + moodIcon(Number(e.mood)) + '</span>'
+          : '') +
+      '</div>' +
+      textHtml +
+      gridHtml +
+      audioHtml +
+      '<div class="post-foot">' +
+        '<span class="post-time" title="' + TimeFmt.full(e.createdAt) + '">' +
+          TimeFmt.rel(e.createdAt) + (e.updatedAt ? '（已编辑）' : '') + '</span>' +
+        '<span class="post-lock">' +
+          '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">' +
+            '<rect x="4" y="10.5" width="16" height="10.5" rx="2.6"/><path d="M8 10.5V7.6a4 4 0 0 1 8 0v2.9"/></svg>' +
+          '<span style="font-size:11.5px;margin-left:3px">仅自己可见</span>' +
+        '</span>' +
+        '<button class="post-more" data-more="' + e.id + '" aria-label="更多"><i class="dot"></i><i class="dot"></i><i class="dot"></i></button>' +
+      '</div>' +
+    '</div>' +
+  '</article>';
+}
+
 function renderTimeline() {
   var wrap = $('#timeline');
   var idx = buildTimeIndex(State.entries);
@@ -3761,7 +3859,61 @@ function renderTimeline() {
   (State.bills || []).forEach(function (b) {
     billByDay[b.dayKey] = (billByDay[b.dayKey] || 0) + (b.amountFen || 0);
   });
+
+  /*
+   * 置顶入口条。
+   * 只摆一行小入口（正文单行截断），不占版面；点开看全文，长按出菜单。
+   * 只在「全部」视图显示：筛到 10 月时，别的月份的置顶不该冒出来，
+   * 否则顶上的"10月 · 3 篇"和眼前的卡片数对不上。
+   * 置顶只存 id，所以这里按 id 从日记流里取那一篇 —— 内容永远是同一份，
+   * 改过日记、改过心情，入口上跟着变，不需要任何同步逻辑。
+   */
+  var noFilter = (State.tlFilter.y == null && State.tlFilter.m == null && State.tlFilter.d == null);
+  var rawPins = Meta.data.pinnedIds || [];
+  var pinIds = rawPins.filter(function (id) {
+    return State.entries.some(function (x) { return x.id === id; });
+  });
+  // 自愈：指向已被删掉的日记（删了、清空了、导入了别的备份）就顺手摘掉，
+  // 否则会长期留着一串死 id，而界面上看不出任何异常。
+  if (pinIds.length !== rawPins.length) Meta.save({ pinnedIds: pinIds });
+
+  var pinSet = {};
+  var pinBar = $('#pinBar');
+  if (noFilter && pinIds.length) {
+    var byId = {};
+    State.entries.forEach(function (x) { byId[x.id] = x; });
+    pinIds.forEach(function (id) { pinSet[id] = 1; });
+    // 收起：一条横框，写明几篇；展开：下面接几行小条目。状态放 State，重绘不丢。
+    var open = !!State.pinOpen;
+    pinBar.innerHTML =
+      '<div class="pin-box' + (open ? ' open' : '') + '">' +
+        '<button class="pin-head" data-pin-toggle="1">' + PIN_SVG +
+          '<span>置顶</span><span class="pin-n">· ' + pinIds.length + ' 篇</span>' +
+          '<svg class="pin-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>' +
+        '</button>' +
+        (open ? '<div class="pin-list">' + pinIds.map(function (id) {
+          var e = byId[id];
+          var d = new Date(e.createdAt);
+          var one = String(e.text || '').replace(/\s+/g, ' ').trim();
+          if (!one) one = (e.images && e.images.length) ? '图片日记' : ((e.audios && e.audios.length) ? '语音日记' : '空日记');
+          return '<div class="pin-row" data-pin="' + e.id + '">' +
+              '<span>' + escapeHtml(one) + '</span>' +
+              '<time>' + (d.getMonth() + 1) + '月' + d.getDate() + '日</time>' +
+              '<button class="pin-more" data-pin-menu="' + e.id + '" aria-label="更多">⋯</button>' +
+            '</div>';
+        }).join('') + '</div>' : '') +
+      '</div>';
+    pinBar.hidden = false;
+  } else {
+    pinBar.innerHTML = '';
+    pinBar.hidden = true;
+  }
+
   list.forEach(function (e) {
+    // 已经被摆到顶部入口条的，在时间流里不再出现一次。
+    // 顺带一个副作用：如果那天只有这一篇，它下面的日期行也就不会画出来 ——
+    // 这正好是想要的（不能留一条日期行底下空着），但那天挂的「支出」徽标也跟着没了。
+    if (pinSet[e.id]) return;
     var d = new Date(e.createdAt);
     if (d.getFullYear() !== lastYear) {
       lastYear = d.getFullYear();
@@ -3777,65 +3929,7 @@ function renderTimeline() {
         (sum ? '<span class="tl-day-bill"><em>支出</em>¥' + fenText(sum) + '</span>' : '') +
         '</div>';
     }
-    var imgs = e.images || [];
-    var auds = e.audios || [];
-    var gridHtml = '';
-    if (imgs.length) {
-      gridHtml = '<div class="' + gridClass(imgs.length) + '">' + imgs.map(function (iid, i) {
-        var ratio = (e._ratios && e._ratios[i]) || '1';
-        var single = imgs.length === 1 && e._ratios && e._ratios[0];
-        return '<a class="ph" href="javascript:;" data-view="' + e.id + '" data-index="' + i + '"' +
-          (single ? ' style="aspect-ratio:' + ratio + '"' : '') + '>' +
-          '<img data-img="' + iid + '" alt=""></a>';
-      }).join('') + '</div>';
-    }
-    // 语音：时长异步从 Store 读（entry 里只存 id），渲染完由 hydrateAudios 回填
-    var audioHtml = '';
-    if (auds.length) {
-      audioHtml = '<div class="post-audio">' + auds.map(function (aid) {
-        return '<div class="audio-row" data-voice-row="' + aid + '">' +
-          '<button class="audio-play" data-audio-play="' + aid + '" type="button" aria-label="播放">▶</button>' +
-          '<div class="audio-bar" data-audio-seek="' + aid + '"><i></i></div>' +
-          '<span class="audio-meta" data-voice-time="' + aid + '">…</span>' +
-          '</div>';
-      }).join('') + '</div>';
-    }
-
-    // 正文：按原文换行显示。
-    // ⚠️ 折叠与否**不能**在渲染时靠数 \n 决定（见 syncPostFold）：数出来的是逻辑行，
-    //    而 CSS 的 -webkit-line-clamp 数的是**视觉行**（长段落会自动折行，两者能差好几倍）。
-    //    这里先把全文以展开态铺出去，等整批插入 DOM 后由 syncPostFold() 量真实行数再折。
-    var textHtml = '';
-    if (e.text) {
-      textHtml = '<div class="post-text" data-text-id="' + e.id + '">' +
-        TextFmt.toHtml(e.text) + '</div>';
-    }
-
-    html +=
-      '<article class="post" data-id="' + e.id + '">' +
-        postAvatarHtml() +
-        '<div class="post-main">' +
-          '<div class="post-name">' + escapeHtml(Meta.data.nickname || '我') +
-            (e.location ? '<span class="post-loc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.1-7-11a7 7 0 1 1 14 0c0 4.9-7 11-7 11z"/><circle cx="12" cy="10" r="2.6"/></svg>' + escapeHtml(e.location) + '</span>' : '') +
-            ((Number(e.mood) >= 1 && Number(e.mood) <= 5)
-              ? '<span class="post-mood m' + e.mood + '" title="' + moodName(Number(e.mood)) + '">' + moodIcon(Number(e.mood)) + '</span>'
-              : '') +
-          '</div>' +
-          textHtml +
-          gridHtml +
-          audioHtml +
-          '<div class="post-foot">' +
-            '<span class="post-time" title="' + TimeFmt.full(e.createdAt) + '">' +
-              TimeFmt.rel(e.createdAt) + (e.updatedAt ? '（已编辑）' : '') + '</span>' +
-            '<span class="post-lock">' +
-              '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">' +
-                '<rect x="4" y="10.5" width="16" height="10.5" rx="2.6"/><path d="M8 10.5V7.6a4 4 0 0 1 8 0v2.9"/></svg>' +
-              '<span style="font-size:11.5px;margin-left:3px">仅自己可见</span>' +
-            '</span>' +
-            '<button class="post-more" data-more="' + e.id + '" aria-label="更多"><i class="dot"></i><i class="dot"></i><i class="dot"></i></button>' +
-          '</div>' +
-        '</div>' +
-      '</article>';
+    html += buildPostCard(e);
   });
   wrap.innerHTML = html + '<div class="tl-end">—— 已经到底了 ——</div>';
   hydrateImages(wrap);
@@ -5676,9 +5770,9 @@ function openSheet(items) {
  * 导出路径先按平台给静态兜底，原生端再用 Filesystem.getUri() 取真实目录校正。
  */
 /* 网页兜底版本：原生包以 App.getInfo() 读到的 versionName 为准，这里只是读不到插件时的退路 */
-var APP_FALLBACK_VERSION = '2.12';
+var APP_FALLBACK_VERSION = '2.13';
 /* 构建日期：打包当天由打包脚本固化进此常量，不是打开「关于」弹窗当天 */
-var APP_BUILD_DATE = '2026-12-06';
+var APP_BUILD_DATE = '2026-12-08';
 
 function openInfoDialog() {
   var APP_ID = 'com.chenchang.diary';
@@ -7381,6 +7475,29 @@ function bindEvents() {
   });
   bindLongPress(tl, '.post', function (el) { openPostMenu(el.getAttribute('data-id')); });
 
+  /* 置顶横框：点标题行展开／收起，点条目看全文，点「⋯」或长按出行内菜单。 */
+  var pinBar = $('#pinBar');
+  var pinLongAt = 0;
+  pinBar.addEventListener('click', function (ev) {
+    if (Date.now() - pinLongAt < 700) return;
+    if (ev.target.closest('[data-pin-toggle]')) {
+      State.pinOpen = !State.pinOpen;
+      renderTimeline();
+      return;
+    }
+    var mb = ev.target.closest('[data-pin-menu]');
+    if (mb) { openPostMenu(mb.getAttribute('data-pin-menu')); return; }
+    var row = ev.target.closest('[data-pin]');
+    if (!row) return;
+    var id = row.getAttribute('data-pin');
+    var e = State.entries.filter(function (x) { return x.id === id; })[0];
+    if (e) showDetail(e);
+  });
+  bindLongPress(pinBar, '.pin-row', function (el) {
+    pinLongAt = Date.now();
+    openPostMenu(el.getAttribute('data-pin'));
+  });
+
   /* --- 时间线封面 / 头像：点击可打开大图（和微信一致） ---
      绑在 .cover 容器上而不是 img 上：没设封面时 img 是 display:none（点不到），
      绑容器才能顺带给出「还没设置背景图」的提示。
@@ -8091,12 +8208,40 @@ function pickCamera(cb) { cameraCb = cb || null; $('#fileCamera').click(); }
 function pickSingle(cb) { singleCb = cb; $('#filePickerSingle').click(); }
 
 /* 长按/更多菜单 */
+/* ---------------- 置顶 ----------------
+ * 状态只存在 Meta.pinnedIds（localStorage），**不往 entry 上写字段**：
+ *   · 改日记不会把置顶覆盖掉 —— publishCore 是整条重建，多一个字段就多一处漏的机会
+ *   · 备份不带走（换机后重新置顶一次），也不会把死 id 带进新库
+ * 渲染时按 id 从日记流里取那一篇，所以内容（含心情、配图）永远是最新的。
+ */
+var PIN_MAX = 3;
+/* 图钉：置顶入口条和菜单共用一个图形，别让两处画得不一样 */
+var PIN_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9.3 3.6h5.4l-.7 4.9 2.6 2.4H7.4l2.6-2.4z"/><path d="M12 10.9v6.4"/></svg>';
+function isPinned(id) {
+  return (Meta.data.pinnedIds || []).indexOf(id) >= 0;
+}
+function togglePin(id) {
+  var ids = (Meta.data.pinnedIds || []).slice();
+  var at = ids.indexOf(id);
+  if (at >= 0) {
+    ids.splice(at, 1);
+  } else {
+    if (ids.length >= PIN_MAX) { toast('最多置顶 ' + PIN_MAX + ' 篇'); return; }
+    // 新置顶的排在已有置顶**后面**：已经摆好的位置不跳，用户下次一眼能找到
+    ids.push(id);
+  }
+  Meta.save({ pinnedIds: ids });
+  renderTimeline();
+  toast(at >= 0 ? '已取消置顶' : '已置顶');
+}
+
 function openPostMenu(id) {
   var e = State.entries.filter(function (x) { return x.id === id; })[0];
   if (!e) return;
   openSheet([
     { label: '编辑这篇日记', onClick: function () { openComposer(e); } },
     { label: '查看文章详情', onClick: function () { showDetail(e); } },
+    { label: isPinned(id) ? '取消置顶' : '置顶这篇日记', onClick: function () { togglePin(id); } },
     {
       label: '删除', danger: true, onClick: function () {
         openDialog({
@@ -8221,6 +8366,8 @@ window.__diary__ = {
   /* 心情 */
   MOODS: MOODS, moodIcon: moodIcon, moodName: moodName,
   renderMoodRow: renderMoodRow, toggleMood: toggleMood, moodStatCard: moodStatCard,
+  /* 置顶 */
+  PIN_MAX: PIN_MAX, isPinned: isPinned, togglePin: togglePin, openPostMenu: openPostMenu,
   CAMERA_LONG_MS: CAMERA_LONG_MS, COVER_BASE_H: COVER_BASE_H,
   /**
    * 测试专用：不走输入框，直接以纯文本发一篇**新**日记。

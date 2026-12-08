@@ -36,6 +36,16 @@
 <td align="center"><img src="docs/screenshots/bills-date.jpg" width="190" alt="记在哪天"><br><sub>记在哪天 · 年月日滚轮</sub></td>
 <td align="center"><img src="docs/screenshots/bills-list.jpg" width="190" alt="记账"><br><sub>账单 · 本月合计与按天明细</sub></td>
 </tr>
+<tr>
+<td align="center"><img src="docs/screenshots/pin-bar.jpg" width="190" alt="置顶"><br><sub>置顶 · 筛选条上方一条横框</sub></td>
+<td align="center"><img src="docs/screenshots/pin-list.jpg" width="190" alt="置顶名录"><br><sub>点开就是那几篇 · 带日期</sub></td>
+<td align="center"><img src="docs/screenshots/pin-menu.jpg" width="190" alt="取消置顶"><br><sub>同一份菜单 · 编辑 / 取消置顶</sub></td>
+</tr>
+<tr>
+<td align="center"><img src="docs/screenshots/mood-composer.jpg" width="190" alt="心情"><br><sub>写的时候顺手点一个表情</sub></td>
+<td align="center"><img src="docs/screenshots/mood-timeline.jpg" width="190" alt="时间线心情"><br><sub>时间线上昵称后面带一枚</sub></td>
+<td align="center"><img src="docs/screenshots/stats-mood.png" width="190" alt="心情统计"><br><sub>统计 · 30 天色带与五档分布</sub></td>
+</tr>
 </table>
 
 <p align="center">
@@ -67,7 +77,9 @@
   <tbody>
   <tr><td nowrap style="white-space:nowrap">时间线</td><td>朋友圈式信息流；正文超过 6 行折叠，点「更多」展开（行数按<b>真实视觉行数</b>计算）。每换一天铺一条日期行，右边顺手标出这一天花了多少</td></tr>
   <tr><td nowrap style="white-space:nowrap">年月日筛选</td><td>时间线与相册顶部可<b>逐级下钻：年 → 月 → 日</b>，只列出有记录的日期；没有分支的层级自动省略（只有一年就不摆年份行、某年只有一个月就直接给日期），两个页面各记一份筛选</td></tr>
+  <tr><td nowrap style="white-space:nowrap">置顶</td><td>时间筛选条上方多一条「📌 置顶 · N 篇」的横框，<b>收起就一行</b>，点开才摊成几行条目，一眼看出置顶了几篇。点条目看全文，点「⋯」编辑或取消置顶。置顶只记 id，所以改日记时条目跟着变、位置和日期都不动；筛选到某月时整条自动隐藏，那篇回到它本来的日期位置</td></tr>
   <tr><td nowrap style="white-space:nowrap">发日记</td><td>最多 9 张配图，图片自动压缩（最长边 1600px、JPEG 质量 0.82）后入库</td></tr>
+  <tr><td nowrap style="white-space:nowrap">心情</td><td>写日记时从五档里点一个表情：很好 / 不错 / 一般 / 低落 / 糟糕，<b>再点一下取消</b>，不选也能正常发表。时间线上昵称后面挂一枚，统计页多出一段：近 30 天的色带 + 五档分布。纯本地记录，不联网</td></tr>
   <tr><td nowrap style="white-space:nowrap">日记位置</td><td>写日记时可定位当前位置：原生 Geolocation 插件取经纬度，再在线反查地名；支持<b>高德 / 腾讯 / 百度</b>三家可选（在「我的」里填自己的 Key），也可手动填写。定位或反查失败不阻断发表，地点随 JSON / 纯文本 / Markdown 备份一起导出，导入时原样恢复</td></tr>
   <tr><td nowrap style="white-space:nowrap">启动封面</td><td>可给启动封面单独设一张背景图（不与首页封面联动）；遮罩渐变层、标题文字层可分别单独关闭</td></tr>
   <tr><td nowrap style="white-space:nowrap">拍照</td><td>App 内可直接调用相机，照片<b>同时写入手机系统相册</b></td></tr>
@@ -215,6 +227,24 @@ node _verify/apk_peek.mjs my-diary-v2.11-release.apk
 ```
 
 ## 更新记录
+
+### v2.13 · 置顶
+
+- 时间筛选条上方多了一条「📌 置顶 · N 篇」的横框，**收起时只占一行**，不挤时间流
+- 点一下摊开成那几行条目，带日期，一眼看得出置顶了几篇；再点收起
+- 点条目看全文，点「⋯」（或长按）出菜单，里面能编辑、能取消置顶
+- 置顶**只记 id**，所以改一篇置顶的日记，条目当场跟着换字，位置和日期都不动，也不会变成新的一条
+- 最多置顶 3 篇，满了会提示；日记删掉后那条置顶会自动消失
+- 筛到某个月 / 某一天时整条隐藏，那篇回到它本来的日期位置上
+- 置顶记在本机设置里，**不进备份**，换机导入后需要重新置顶一次
+
+### v2.12 · 心情
+
+- 写日记时能顺手点一个表情：很好 / 不错 / 一般 / 低落 / 糟糕，再点一下取消，不选也能正常发表
+- 五个表情**眼睛和嘴都不一样**，缩到 16px 还认得出来
+- 时间线上昵称后面挂一枚，按档位着色
+- 统计页多出一段：近 30 天的色带（一格一天，点一下报当天心情）+ 五档各几篇、占多少
+- 心情跟着备份一起走，导出再导入不会丢
 
 ### v2.11 · 记账
 
