@@ -1188,6 +1188,8 @@ input,textarea{font-family:inherit}
 /* 跳转定位后的高亮 */
 @keyframes hlFade{0%{background:rgba(7,193,96,.14)}100%{background:transparent}}
 .post.hl{animation:hlFade 1.8s ease-out both}
+/* 置顶条目的"跳到了"高亮：和卡片同一套动画，别让两处闪得不一样 */
+.pin-row.hl{animation:hlFade 1.8s ease-out both}
 
 /* ============================================================
    Toast
@@ -3685,7 +3687,14 @@ function bindTimebar(host, onPick) {
  */
 function applyTimePick(f, idx, kind, v) {
   if (kind === 'y') { f.y = v; f.m = null; f.d = null; return; }
-  if (kind === 'm') { f.m = v; f.d = null; f.y = activeYear(idx, f); return; }
+  if (kind === 'm') {
+    f.m = v; f.d = null;
+    // 点「全年」= 这一年不再限月份。只有一年数据时年份行压根不渲染，
+    // 这个年份就是个"界面上无从取消"的条件，顺手一起清掉（v2.13 的真 bug）。
+    // 点具体月份时仍按老规矩补齐年份 —— 那样标签才能写"2026年9月"，与 chip 一致。
+    f.y = (v == null && idx.order.length < 2) ? null : activeYear(idx, f);
+    return;
+  }
   var am = activeMonth(idx, f);
   f.d = v;
   if (v != null) {
@@ -3696,6 +3705,14 @@ function applyTimePick(f, idx, kind, v) {
   var monthCount = ay == null ? 0 : Object.keys(idx.years[ay] || {}).length;
   if (monthCount < 2) f.m = null;
   if (idx.order.length < 2) f.y = null;
+}
+
+/**
+ * 筛选条件的指纹，用来判断"点了但其实没变"（重复点同一个 chip）。
+ * 变了才值得重绘 —— 没变还整页重排一次，就是白白卡一下。
+ */
+function timeKey(f) {
+  return (f.y == null ? '-' : f.y) + '/' + (f.m == null ? '-' : f.m) + '/' + (f.d == null ? '-' : f.d);
 }
 
 /**
@@ -3819,6 +3836,54 @@ function buildPostCard(e) {
   '</article>';
 }
 
+/** 仍然存在的置顶 id；顺手清掉指向已删日记的死 id，免得长期留一串看不见的脏数据 */
+function activePinIds() {
+  var raw = Meta.data.pinnedIds || [];
+  var ids = raw.filter(function (id) {
+    return State.entries.some(function (x) { return x.id === id; });
+  });
+  if (ids.length !== raw.length) Meta.save({ pinnedIds: ids });
+  return ids;
+}
+
+/** 置顶横框的 HTML：收起是一条写明篇数的横框，展开接几行小条目 */
+function pinBarHtml(pinIds, open) {
+  var byId = {};
+  State.entries.forEach(function (x) { byId[x.id] = x; });
+  return '<div class="pin-box' + (open ? ' open' : '') + '">' +
+      '<button class="pin-head" data-pin-toggle="1">' + PIN_SVG +
+        '<span>置顶</span><span class="pin-n">· ' + pinIds.length + ' 篇</span>' +
+        '<svg class="pin-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>' +
+      '</button>' +
+      (open ? '<div class="pin-list">' + pinIds.map(function (id) {
+        var e = byId[id];
+        if (!e) return '';
+        var d = new Date(e.createdAt);
+        var one = String(e.text || '').replace(/\s+/g, ' ').trim();
+        if (!one) one = (e.images && e.images.length) ? '图片日记' : ((e.audios && e.audios.length) ? '语音日记' : '空日记');
+        return '<div class="pin-row" data-pin="' + e.id + '">' +
+            '<span>' + escapeHtml(one) + '</span>' +
+            '<time>' + (d.getMonth() + 1) + '月' + d.getDate() + '日</time>' +
+            '<button class="pin-more" data-pin-menu="' + e.id + '" aria-label="更多">⋯</button>' +
+          '</div>';
+      }).join('') + '</div>' : '') +
+    '</div>';
+}
+
+/**
+ * 只重画置顶条。
+ * 展开／收起并不改变时间流里有哪些卡片（置顶项本来就不在流里），
+ * 没必要跟着重排几十张卡片 —— 60 篇时那次整页重绘在手机上要 80～110ms，
+ * 就是"点一下要愣一下"的来源。
+ */
+function paintPinBar() {
+  var bar = $('#pinBar');
+  var pinIds = activePinIds();
+  if (!pinIds.length) { bar.innerHTML = ''; bar.hidden = true; return; }
+  bar.innerHTML = pinBarHtml(pinIds, !!State.pinOpen);
+  bar.hidden = false;
+}
+
 function renderTimeline() {
   var wrap = $('#timeline');
   var idx = buildTimeIndex(State.entries);
@@ -3837,6 +3902,11 @@ function renderTimeline() {
     : '还没有日记';
 
   if (!list.length) {
+    // 空态也要把置顶条收掉：删光日记时这里会提前 return，
+    // 不收的话顶上还挂着"置顶 3 篇"，点开却一篇都没有（指向已删的 id）。
+    var pb = $('#pinBar');
+    pb.innerHTML = '';
+    pb.hidden = true;
     wrap.innerHTML =
       '<div class="empty">' +
         '<svg width="96" height="96" viewBox="0 0 96 96" fill="none">' +
@@ -3862,47 +3932,23 @@ function renderTimeline() {
 
   /*
    * 置顶入口条。
-   * 只摆一行小入口（正文单行截断），不占版面；点开看全文，长按出菜单。
-   * 只在「全部」视图显示：筛到 10 月时，别的月份的置顶不该冒出来，
+   * 只摆一行（正文单行截断），点开摊成几行，不占版面。
+   * 只在「看到的就是全部日记」时显示：筛到 10 月时，别的月份的置顶不该冒出来，
    * 否则顶上的"10月 · 3 篇"和眼前的卡片数对不上。
+   * ⚠️ 判断依据是"筛完还剩几篇"，不是 y/m/d 是否为空：
+   *    点「全年」会把年份补齐到当年（月份、日期清空），只有一年时看起来和"全部"一模一样，
+   *    但 y 已经不是 null 了 —— 早先按 null 判断，用户点回「全年」置顶条就凭空消失了。
    * 置顶只存 id，所以这里按 id 从日记流里取那一篇 —— 内容永远是同一份，
-   * 改过日记、改过心情，入口上跟着变，不需要任何同步逻辑。
+   * 改过日记、改过心情，条目上跟着变，不需要任何同步逻辑。
    */
-  var noFilter = (State.tlFilter.y == null && State.tlFilter.m == null && State.tlFilter.d == null);
-  var rawPins = Meta.data.pinnedIds || [];
-  var pinIds = rawPins.filter(function (id) {
-    return State.entries.some(function (x) { return x.id === id; });
-  });
-  // 自愈：指向已被删掉的日记（删了、清空了、导入了别的备份）就顺手摘掉，
-  // 否则会长期留着一串死 id，而界面上看不出任何异常。
-  if (pinIds.length !== rawPins.length) Meta.save({ pinnedIds: pinIds });
+  var noFilter = (list.length === State.entries.length);
+  var pinIds = activePinIds();
 
   var pinSet = {};
   var pinBar = $('#pinBar');
   if (noFilter && pinIds.length) {
-    var byId = {};
-    State.entries.forEach(function (x) { byId[x.id] = x; });
     pinIds.forEach(function (id) { pinSet[id] = 1; });
-    // 收起：一条横框，写明几篇；展开：下面接几行小条目。状态放 State，重绘不丢。
-    var open = !!State.pinOpen;
-    pinBar.innerHTML =
-      '<div class="pin-box' + (open ? ' open' : '') + '">' +
-        '<button class="pin-head" data-pin-toggle="1">' + PIN_SVG +
-          '<span>置顶</span><span class="pin-n">· ' + pinIds.length + ' 篇</span>' +
-          '<svg class="pin-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>' +
-        '</button>' +
-        (open ? '<div class="pin-list">' + pinIds.map(function (id) {
-          var e = byId[id];
-          var d = new Date(e.createdAt);
-          var one = String(e.text || '').replace(/\s+/g, ' ').trim();
-          if (!one) one = (e.images && e.images.length) ? '图片日记' : ((e.audios && e.audios.length) ? '语音日记' : '空日记');
-          return '<div class="pin-row" data-pin="' + e.id + '">' +
-              '<span>' + escapeHtml(one) + '</span>' +
-              '<time>' + (d.getMonth() + 1) + '月' + d.getDate() + '日</time>' +
-              '<button class="pin-more" data-pin-menu="' + e.id + '" aria-label="更多">⋯</button>' +
-            '</div>';
-        }).join('') + '</div>' : '') +
-      '</div>';
+    pinBar.innerHTML = pinBarHtml(pinIds, !!State.pinOpen);
     pinBar.hidden = false;
   } else {
     pinBar.innerHTML = '';
@@ -3979,6 +4025,13 @@ function syncPostFold(root) {
   var w = host.clientWidth;
   if (!w) return;                                 // 不可见：不量、也不留签名，等可见时再量
 
+  /*
+   * 分批「只读」和「只写」。
+   * 原先是一篇一篇走：改写 → 量 → 改写 → 量，每次量都强制整页重排；
+   * 几十篇堆下来，点一下筛选要愣将近一百毫秒（手机上更明显）。
+   * 现在把重排次数压到两次：先全部重置、再一次性量、再一次性折、再量一次。
+   */
+  var todo = [];
   $$('.post-text', root).forEach(function (body) {
     // 用户手动展开过的保持展开 —— 重量一次就把它折回去会很突兀
     if (body.classList.contains('expanded')) { body.dataset.foldSig = ''; return; }
@@ -3986,28 +4039,37 @@ function syncPostFold(root) {
     var sig = w + ':' + text.length;
     if (body.dataset.foldSig === sig) return;     // 尺寸和内容都没变，不必重量
     // 重置到展开态再量，否则会拿上一次折叠后的行数当总量
-    body.classList.remove('folded', 'expanded');
+    body.classList.remove('folded');
     var btn = body.nextElementSibling;
     if (btn && btn.classList.contains('post-moretext')) btn.remove();
     body.dataset.foldSig = sig;
+    todo.push({ body: body });
+  });
+  if (!todo.length) return;
 
-    var all = countClientLines(body);
-    if (all <= POST_FOLD_LINES) return;          // 没超出，保持展开、不加按钮
+  // 读①：展开态下每篇各有多少行（这一批全是读，不会再触发额外重排）
+  todo.forEach(function (it) { it.all = countClientLines(it.body); });
+  // 写①：超出的先折起来
+  var folded = [];
+  todo.forEach(function (it) {
+    if (it.all > POST_FOLD_LINES) { it.body.classList.add('folded'); folded.push(it); }
+  });
+  if (!folded.length) return;
 
-    // 先折起来，再量折叠态实际露出的行数。
-    // 不能直接用 POST_FOLD_LINES：line-clamp 取的是"若干个行盒"，
-    // 如果第 7 行的起点正好落在一个显式换行之后，实际露出的是 7 行而不是 6 行。
-    body.classList.add('folded');
-    var shown = countClientLines(body);
-    var hidden = Math.max(all - shown, 1);
+  // 先折起来，再量折叠态实际露出的行数。
+  // 不能直接用 POST_FOLD_LINES：line-clamp 取的是"若干个行盒"，
+  // 如果第 7 行的起点正好落在一个显式换行之后，实际露出的是 7 行而不是 6 行。
+  folded.forEach(function (it) { it.shown = countClientLines(it.body); });
 
-    // 按钮按真实多出来的行数生成，而不是预先在 HTML 里拼好
+  // 写②：按钮按真实多出来的行数生成，而不是预先在 HTML 里拼好
+  folded.forEach(function (it) {
+    var hidden = Math.max(it.all - it.shown, 1);
     var b = document.createElement('button');
     b.className = 'post-moretext';
-    b.setAttribute('data-expand', body.getAttribute('data-text-id') || '');
+    b.setAttribute('data-expand', it.body.getAttribute('data-text-id') || '');
     b.setAttribute('data-hidden', String(hidden));
     b.innerHTML = '更多<span>（还有 ' + hidden + ' 行）</span>';
-    body.parentNode.insertBefore(b, body.nextSibling);
+    it.body.parentNode.insertBefore(b, it.body.nextSibling);
   });
 }
 
@@ -4839,20 +4901,50 @@ function renderSearch() {
   }).join('');
 }
 function escapeReg(s) { return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
-/** 跳转到某篇日记：切到时间线并闪烁高亮 */
+/**
+ * 跳转到某篇日记：切到时间线并闪烁高亮。
+ * 目标有两种情况不在时间流里，早先会"点了没反应"，看着像日记丢了：
+ *   · 被当前年/月/日筛选挡住了 —— 先把筛选放开再跳；
+ *   · 被置顶到顶部横框里了 —— 展开横框、滚回顶部，并闪一下那一行。
+ */
 function gotoPost(id) {
   hideScreen('#screen-search');
   switchTab('timeline');
+
+  var e = State.entries.filter(function (x) { return x.id === id; })[0];
+  if (!e) return;
+
+  var pinned = isPinned(id);
+  var f = State.tlFilter;
+  var dt = new Date(e.at != null ? e.at : e.createdAt);
+  var filteredOut = (f.y != null && dt.getFullYear() !== f.y) ||
+                    (f.m != null && dt.getMonth() + 1 !== f.m) ||
+                    (f.d != null && dt.getDate() !== f.d);
+  var needRender = false;
+  if (filteredOut) { f.y = null; f.m = null; f.d = null; needRender = true; }
+  if (pinned && !State.pinOpen) { State.pinOpen = true; needRender = true; }
+  if (needRender) renderTimeline();
+
   setTimeout(function () {
+    var sc = $('#homeScroll');
+    if (pinned) {
+      var row = $('#pinBar').querySelector('.pin-row[data-pin="' + id + '"]');
+      if (sc.scrollTo) sc.scrollTo({ top: 0, behavior: 'smooth' }); else sc.scrollTop = 0;
+      if (row) {
+        row.classList.add('hl');
+        setTimeout(function () { row.classList.remove('hl'); }, 1900);
+      }
+      toast('这篇已置顶，在顶部的置顶条里');
+      return;
+    }
     var el = $('.post[data-id="' + id + '"]');
     if (!el) return;
-    var sc = $('#homeScroll');
     var top = el.offsetTop - 12;
     if (sc.scrollTo) sc.scrollTo({ top: top, behavior: 'smooth' });
     else sc.scrollTop = top;
     el.classList.add('hl');
     setTimeout(function () { el.classList.remove('hl'); }, 1900);
-  }, 120);
+  }, 160);
 }
 
 /* ---------------- 统计 ---------------- */
@@ -5770,9 +5862,9 @@ function openSheet(items) {
  * 导出路径先按平台给静态兜底，原生端再用 Filesystem.getUri() 取真实目录校正。
  */
 /* 网页兜底版本：原生包以 App.getInfo() 读到的 versionName 为准，这里只是读不到插件时的退路 */
-var APP_FALLBACK_VERSION = '2.13';
+var APP_FALLBACK_VERSION = '2.13.1';
 /* 构建日期：打包当天由打包脚本固化进此常量，不是打开「关于」弹窗当天 */
-var APP_BUILD_DATE = '2026-12-08';
+var APP_BUILD_DATE = '2026-12-09';
 
 function openInfoDialog() {
   var APP_ID = 'com.chenchang.diary';
@@ -7428,12 +7520,18 @@ function bindEvents() {
 
   /* --- 相册：点击进入查看器（使用全局图片序列，可跨日记连续滑动） --- */
   /* --- 时间筛选条：时间线 / 相册各一条 --- */
+  /* 点的是已经选中的那一项（很常见的误触／重复点）就什么都不做：
+     筛选没变还整页重绘一遍，纯属白等一次重排。 */
   bindTimebar($('#tlTimebar'), function (kind, v) {
+    var before = timeKey(State.tlFilter);
     applyTimePick(State.tlFilter, State.tlIdx || buildTimeIndex(State.entries), kind, v);
+    if (timeKey(State.tlFilter) === before) return;
     renderTimeline();
   });
   bindTimebar($('#galTimebar'), function (kind, v) {
+    var before = timeKey(State.galFilter);
     applyTimePick(State.galFilter, State.galIdx || buildTimeIndex(galleryItems()), kind, v);
+    if (timeKey(State.galFilter) === before) return;
     renderGallery();
   });
 
@@ -7482,7 +7580,7 @@ function bindEvents() {
     if (Date.now() - pinLongAt < 700) return;
     if (ev.target.closest('[data-pin-toggle]')) {
       State.pinOpen = !State.pinOpen;
-      renderTimeline();
+      paintPinBar();      // 只重画这一条，不动下面的时间流
       return;
     }
     var mb = ev.target.closest('[data-pin-menu]');
@@ -8368,6 +8466,8 @@ window.__diary__ = {
   renderMoodRow: renderMoodRow, toggleMood: toggleMood, moodStatCard: moodStatCard,
   /* 置顶 */
   PIN_MAX: PIN_MAX, isPinned: isPinned, togglePin: togglePin, openPostMenu: openPostMenu,
+  /* 跳转定位：回归脚本要验证"被筛掉 / 被置顶"这两种目标也能跳得到 */
+  gotoPost: gotoPost,
   CAMERA_LONG_MS: CAMERA_LONG_MS, COVER_BASE_H: COVER_BASE_H,
   /**
    * 测试专用：不走输入框，直接以纯文本发一篇**新**日记。

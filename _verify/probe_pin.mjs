@@ -329,6 +329,73 @@ try {
   await sleep(900);
   await cdp.snap('pin-filter.jpg', T.phone[0], T.phone[1]);
 
+  // ⑤b 从月份点回「全年」：筛选该真正退干净，置顶条要回来
+  const back = await cdp.evalJs(`(() => {
+    const chips = document.querySelectorAll('#tlTimebar .tb-chip');
+    const y = Array.from(chips).find(function (c) { return c.getAttribute('data-tb') === 'm' && c.textContent.trim() === '全年'; });
+    if (y) y.click();
+    const f = window.__diary__.State.tlFilter;
+    return JSON.stringify(f); })()`);
+  await sleep(900);
+  const pinBack = await cdp.evalJs(`(() => {
+    const bar = document.getElementById('pinBar');
+    return JSON.stringify({ hidden: bar.hidden, rows: bar.querySelectorAll('.pin-head').length }); })()`);
+  console.log('  点回全年后的筛选=' + back + '  置顶条=' + pinBack);
+  await cdp.snap('pin-back.jpg', T.phone[0], T.phone[1]);
+
+  // ⑥ 单年数据里点某一天：年份会被补齐（标签写"2026年12月2日"），
+  //   之后点「全年」必须能把这层年份清回 null，置顶条随之恢复 —— 就是用户报的那个 bug。
+  const picked = await cdp.evalJs(`(() => {
+    const D = window.__diary__;
+    D.State.tlFilter.y = null; D.State.tlFilter.m = null; D.State.tlFilter.d = null; D.renderTimeline();
+    const m = Array.from(document.querySelectorAll('#tlTimebar .tb-chip'))
+      .find(function (c) { return c.getAttribute('data-tb') === 'm' && c.textContent.trim().indexOf('12月') === 0; });
+    if (m) m.click();
+    const d = Array.from(document.querySelectorAll('#tlTimebar .tb-chip'))
+      .find(function (c) { return c.getAttribute('data-tb') === 'd' && c.getAttribute('data-v'); });
+    if (d) d.click();
+    return JSON.stringify({ d: D.State.tlFilter, label: document.getElementById('meStat').textContent }); })()`);
+  console.log('  点完某一天后的筛选=' + picked);
+  await sleep(500);
+
+  // ⑦ 筛选挡住的日记：搜索跳转应该先放开筛选，而不是点了没反应
+  const jump1 = await cdp.evalJs(`(async () => {
+    const D = window.__diary__;
+    D.State.tlFilter.y = null; D.State.tlFilter.m = 12; D.State.tlFilter.d = null; D.renderTimeline();
+    const before = D.State.tlFilter.m;
+    D.gotoPost('pd-11');
+    await new Promise(function (r) { setTimeout(r, 600); });
+    const el = document.querySelector('.post[data-id="pd-11"]');
+    return JSON.stringify({ before: before, after: D.State.tlFilter, found: !!el, hl: !!(el && el.classList.contains('hl')) }); })()`);
+  console.log('  筛选后跳转=' + jump1);
+  await cdp.snap('pin-jump.jpg', T.phone[0], T.phone[1]);
+
+  // ⑧ 已置顶的日记：跳转要落在置顶条里（展开 + 高亮），不能没声没息
+  await sleep(2000);
+  const jump2 = await cdp.evalJs(`(async () => {
+    const D = window.__diary__;
+    D.State.pinOpen = false; D.State.tlFilter.y = null; D.State.tlFilter.m = null; D.State.tlFilter.d = null; D.renderTimeline();
+    D.gotoPost('pd-7');
+    await new Promise(function (r) { setTimeout(r, 500); });
+    const bar = document.getElementById('pinBar');
+    const row = bar.querySelector('.pin-row[data-pin="pd-7"]');
+    return JSON.stringify({ open: !bar.hidden && !!row, hl: !!(row && row.classList.contains('hl')) }); })()`);
+  console.log('  跳到已置顶的日记=' + jump2);
+  await cdp.snap('pin-jump-pinned.jpg', T.phone[0], T.phone[1]);
+
+  // ⑨ 删光日记：置顶条必须跟着收起，不能挂着"置顶 N 篇"点开是空
+  await sleep(2000);
+  const empty = await cdp.evalJs(`(async () => {
+    const D = window.__diary__;
+    const list = await D.Store.listEntries();
+    for (const e of list) await D.Store.deleteEntryCascade(e.id);
+    D.State.entries = await D.Store.listEntries();
+    D.renderTimeline();
+    const bar = document.getElementById('pinBar');
+    return JSON.stringify({ entries: D.State.entries.length, hidden: bar.hidden, html: bar.innerHTML.length }); })()`);
+  console.log('  删光后=' + empty);
+  await cdp.snap('pin-empty.jpg', T.phone[0], T.phone[1]);
+
   console.log('完成');
 } finally {
   try { if (cdp) await cdp.send('Browser.close'); } catch (e) { /* ignore */ }
