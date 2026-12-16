@@ -51,6 +51,31 @@
   --mask:rgba(0,0,0,.65);
   --fill:#2A2A2C;
 }
+/* ---------------- 换主题的瞬间动画 ----------------
+   两条路，优先第一条：
+   ① 支持 View Transitions 的（Chrome/WebView 111+）→ 新旧两帧快照，
+      从「你点的那个位置」用一个圆把新主题铺开，像有人在那儿拉了一下灯。
+      快照是合成层，动画期间不重排，老手机上也稳。
+   ② 不支持的 → 退成整屏颜色渐变（.theme-fade），同样不是硬切。
+   系统开了"减弱动态效果"就都不做，直接换。
+   --------------------------------------------------- */
+/* 默认的整页交叉淡化 + 缩放会糊成一团，这里全部关掉，只留我们自己的圆 */
+::view-transition-old(root),
+::view-transition-new(root){animation:none;mix-blend-mode:normal}
+::view-transition-old(root){z-index:1}
+::view-transition-new(root){z-index:2}
+/* 快照层不接事件：扩散这 0.4 秒里手快再点一下，点到的是下面真页面，
+   不会被一张"照片"吃掉（否则连点两下 = 第一下丢了） */
+::view-transition,
+::view-transition-old(root),
+::view-transition-new(root){pointer-events:none}
+/* ② 的退化方案：让颜色自己过渡过去。只过渡颜色相关的属性，
+   不碰 transform/opacity —— 那会把正在做的动画也一起拖慢 */
+.theme-fade,
+.theme-fade *{
+  transition:background-color .34s ease, color .34s ease,
+             border-color .34s ease, fill .34s ease, stroke .34s ease !important;
+}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0;height:100%;overflow:hidden}
 body{
@@ -201,6 +226,25 @@ input,textarea{font-family:inherit}
   color:var(--sub);font-size:15px;line-height:1;
 }
 .pin-more:active{opacity:.55}
+
+/* 备份提醒：和置顶同一个观感（一条横框），因为它们是同一类东西 ——
+   都属于"顶上那一句提醒"，不该抢时间流的注意力。左边小箱子图标用暖色，
+   是个不刺眼的"注意一下"，不是错误红。 */
+.bk-bar{padding:2px 14px 10px}
+.bk-bar[hidden]{display:none}
+.bk-box{
+  display:flex;align-items:center;gap:8px;background:var(--card);border-radius:12px;
+  box-shadow:0 1px 2px rgba(0,0,0,.05);padding:0 4px 0 12px;min-height:46px;
+}
+.bk-ico{flex:none;width:16px;height:16px;color:#E0A030}
+.bk-txt{flex:1;min-width:0;font-size:13px;color:var(--text);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.bk-go{
+  flex:none;font-size:12.5px;color:#fff;background:var(--green);
+  padding:5px 11px;border-radius:13px;line-height:1.3;
+}
+.bk-go:active{opacity:.75}
+.bk-x{flex:none;width:26px;height:26px;display:flex;align-items:center;justify-content:center;color:var(--sub);font-size:15px;line-height:1}
+.bk-x:active{opacity:.55}
 /* ---------------- 时间筛选条（时间线 / 相册共用） ----------------
    做成最多三行 chip：年份 → 该年有记录的月份 → 该月有记录的日期。
    每一级只在"确实有分支"时出现（只有一年不摆年份行、某年只有一个月就直接摆日期）。
@@ -417,6 +461,15 @@ input,textarea{font-family:inherit}
 .counter{text-align:right;font-size:12px;color:var(--sub);margin-top:10px}
 .counter.warn{color:var(--danger)}
 .composer-tip{font-size:12.5px;color:var(--sub);line-height:1.7;margin-top:20px;padding-top:14px;border-top:.5px solid var(--line)}
+/* 草稿条：一条 12px 的小字，写完就自动更新成"刚刚"，不占正文位置。
+   它同时承担告知作用 —— 让人知道"关掉也不会丢"，才敢随手写。 */
+.draft-bar{display:flex;align-items:center;gap:6px;margin:0 0 10px;font-size:12px;color:var(--sub)}
+.draft-bar[hidden]{display:none}
+.draft-bar i{width:5px;height:5px;border-radius:50%;background:var(--green);flex:none;opacity:.8}
+.draft-bar b{font-weight:400;color:var(--sub)}
+.draft-bar span{color:var(--sub);opacity:.8}
+.draft-bar button{margin-left:auto;font-size:12px;color:var(--sub);padding:2px 2px 2px 8px}
+.draft-bar button:active{opacity:.6}
 
 /* ---------------- 语音：录制按钮 / 草稿 / 时间线语音条 ---------------- */
 .audio-block{margin-top:14px}
@@ -609,6 +662,8 @@ input,textarea{font-family:inherit}
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
 }
 .set-row.danger .set-label{color:var(--danger)}
+/* 从备份提醒条跳过来时闪一下这一行，和跳转日记的高亮是同一套 */
+.set-row.hl{animation:hlFade 1.8s ease-out both}
 .set-arrow{flex:none;color:var(--sub);opacity:.7}
 .set-value.placeholder{color:var(--sub);opacity:.7}
 /* 设置行右侧的头像缩略图 */
@@ -1474,6 +1529,7 @@ input,textarea{font-family:inherit}
             <div class="me-stat" id="meStat"></div>
           </div>
         </div>
+        <div class="bk-bar" id="bkBar" hidden></div>
         <div class="pin-bar" id="pinBar" hidden></div>
         <div class="timebar" id="tlTimebar" hidden></div>
         <div class="timeline" id="timeline"></div>
@@ -1505,6 +1561,7 @@ input,textarea{font-family:inherit}
       <button class="nav-btn right link-green" id="btnPublish" disabled>发表</button>
     </header>
     <div class="composer-body">
+      <div class="draft-bar" id="draftBar" hidden></div>
       <textarea id="composerText" placeholder="这一刻的想法…" maxlength="2000" rows="1"></textarea>
       <button class="loc-row" id="btnLocation" type="button">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.1-7-11a7 7 0 1 1 14 0c0 4.9-7 11-7 11z"/><circle cx="12" cy="10" r="2.6"/></svg>
@@ -1618,7 +1675,6 @@ input,textarea{font-family:inherit}
           </button>
         </div>
       </div>
-
       <div class="set-group-title">数据（本机存储）</div>
       <div class="set-group">
         <button class="set-row" id="setExport">
@@ -1626,6 +1682,11 @@ input,textarea{font-family:inherit}
           <span class="set-value" id="exportHint"></span>
           <svg class="set-arrow" width="9" height="15" viewBox="0 0 9 15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M1.5 1.5 7 7.5l-5.5 6"/></svg>
         </button>
+        <!-- 只是交代"上一次备份是什么时候"，不是入口，所以没有箭头 -->
+        <div class="set-row">
+          <span class="set-label">上次备份</span>
+          <span class="set-value" id="lastBackupValue">还没备份过</span>
+        </div>
         <button class="set-row" id="setImport">
           <span class="set-label">导入备份</span>
           <span class="set-value">JSON · 文本</span>
@@ -2963,7 +3024,12 @@ var DEFAULT_META = {
   // 置顶的日记：**只存 id**，不往 entry 上写字段。
   // 这样日记内容归日记、置顶归界面：改一篇日记不会覆盖掉置顶，
   // 备份也不会带它（换机后重新置顶一次）。数组顺序 = 显示顺序。
-  pinnedIds: []
+  pinnedIds: [],
+  // 备份：只记"上一次导出成功"的时间戳，用来在时间线顶上提醒。
+  // 不记"导出过几次"这类没人看的数据 —— 这个功能只回答"该不该催一下"。
+  lastBackupAt: 0,
+  // 点了提醒条上的 ×：在这个时间点之前不再提醒（免得天天念）
+  backupSnoozeUntil: 0
 };
 var Meta = {
   data: null,
@@ -3891,6 +3957,78 @@ function paintPinBar() {
   bar.hidden = false;
 }
 
+/* ---------------- 备份提醒 ----------------
+   这个 App 的所有数据只在手机本地。手机丢了、卸载了、清了应用数据，
+   日记就一起没了 —— 而导出备份全靠用户自己想起来。
+   与其在设置页写一句"请定期备份"（没人看），不如在时间线顶上摆一条，
+   但只在**真到点**的时候出现，不然就成了每天都要关一次的广告条。
+   · 有 7 天以上没导出，或者压根没导出过，才出现
+   · 点「去备份」直达设置页的导出那一行；点 × 就歇 3 天 */
+var BACKUP_REMIND_DAYS = 7;
+var BACKUP_SNOOZE_DAYS = 3;
+
+/** 上次备份距今多少天；从没备份过返回 null */
+function daysSinceBackup() {
+  var last = Number(Meta.data.lastBackupAt) || 0;
+  if (!last) return null;
+  return Math.floor((Date.now() - last) / 86400000);
+}
+function backupBarText() {
+  var d = daysSinceBackup();
+  // 一行放得下才算数：390 宽下大概 16 个字，"已经 10 天没备份了 · 手机丢了就找不回"这种
+  // 会被截成"手机丢了就找…"，所以这里只留最短的那句
+  if (d === null) return '还没备份过，手机丢了找不回';
+  return d + ' 天没备份了，手机丢了找不回';
+}
+function backupDue() {
+  if (!State.entries.length) return false;   // 一篇都没有，没什么可备份的
+  if (Number(Meta.data.backupSnoozeUntil) > Date.now()) return false;
+  var d = daysSinceBackup();
+  return d === null || d >= BACKUP_REMIND_DAYS;
+}
+function paintBackupBar() {
+  var bar = $('#bkBar');
+  if (!bar) return;
+  if (!backupDue()) { bar.innerHTML = ''; bar.hidden = true; return; }
+  bar.innerHTML =
+    '<div class="bk-box">' +
+      '<svg class="bk-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' +
+        '<path d="M12 3.2 20.5 7.6v8.8L12 20.8 3.5 16.4V7.6z"/><path d="M3.5 7.6 12 12l8.5-4.4M12 12v8.8"/>' +
+      '</svg>' +
+      '<span class="bk-txt">' + backupBarText() + '</span>' +
+      '<button class="bk-go" type="button" data-bk-go>去备份</button>' +
+      '<button class="bk-x" type="button" data-bk-x aria-label="暂时不提醒">×</button>' +
+    '</div>';
+  bar.hidden = false;
+}
+/** 导出成功后记账：提醒条随之消失，设置页那行也一起更新 */
+function markBackupDone() {
+  Meta.save({ lastBackupAt: Date.now(), backupSnoozeUntil: 0 });
+  paintBackupBar();
+  renderBackupRow();
+}
+/** 设置页「上次备份」那一行 */
+function renderBackupRow() {
+  var el = $('#lastBackupValue');
+  if (!el) return;
+  var d = daysSinceBackup();
+  el.textContent = d === null ? '还没备份过'
+    : (d <= 0 ? '今天' : (d === 1 ? '昨天' : d + ' 天前'));
+}
+/** 从提醒条进设置页的导出那一行，并把那一行闪一下，省得在长列表里找 */
+function gotoExportRow() {
+  switchTab('mine');
+  var row = $('#setExport');
+  var sc = $('#settingsScroll');
+  if (!row || !sc) return;
+  var top = row.offsetTop - Math.round(sc.clientHeight * 0.3);
+  sc.scrollTop = Math.max(0, top);
+  row.classList.remove('hl');
+  void row.offsetWidth;          // 强制回流，连点两次也能重新播动画
+  row.classList.add('hl');
+  setTimeout(function () { row.classList.remove('hl'); }, 2000);
+}
+
 function renderTimeline() {
   var wrap = $('#timeline');
   var idx = buildTimeIndex(State.entries);
@@ -3914,6 +4052,9 @@ function renderTimeline() {
     var pb = $('#pinBar');
     pb.innerHTML = '';
     pb.hidden = true;
+    // 备份提醒同理：没有日记就没有可备份的东西
+    var bb = $('#bkBar');
+    if (bb) { bb.innerHTML = ''; bb.hidden = true; }
     wrap.innerHTML =
       '<div class="empty">' +
         '<svg width="96" height="96" viewBox="0 0 96 96" fill="none">' +
@@ -3989,6 +4130,8 @@ function renderTimeline() {
   hydrateAvatars(wrap);
   hydrateAudios(wrap);
   syncPostFold(wrap);
+  // 备份提醒跟筛选无关：不管在哪个时间段，数据都是这一整套，该催就得催
+  paintBackupBar();
 }
 /** 回填语音条时长：entry 里只存 id，时长在 audio 仓库里 */
 function hydrateAudios(wrap) {
@@ -5877,7 +6020,7 @@ function openSheet(items) {
  * 导出路径先按平台给静态兜底，原生端再用 Filesystem.getUri() 取真实目录校正。
  */
 /* 网页兜底版本：原生包以 App.getInfo() 读到的 versionName 为准，这里只是读不到插件时的退路 */
-var APP_FALLBACK_VERSION = '2.14.0';
+var APP_FALLBACK_VERSION = '2.15.0';
 /* 构建日期：打包当天由打包脚本固化进此常量，不是打开「关于」弹窗当天 */
 var APP_BUILD_DATE = '2026-12-16';
 
@@ -6328,6 +6471,7 @@ function renderMoodRow() {
 function toggleMood(v) {
   State.draftMood = (State.draftMood === v) ? 0 : v;
   renderMoodRow();
+  Draft.schedule();      // 心情也是草稿的一部分，改了就跟着存
 }
 /**
  * 统计页的心情卡：近 30 天色带 + 5 档分布。
@@ -6386,6 +6530,158 @@ function moodStatCard(list) {
     '</div>';
 }
 
+/* ==========================================================================
+   草稿自动保存  Draft
+   发布页写的东西随手存一份：切出去接个电话、被系统回收、手滑点了返回，
+   回来还能接着写。
+   · **只存"新写"的草稿**。编辑已有日记不走这套 —— 那属于"改原文"，
+     半途存下来、过几天再回来接着改，等于把没想好的改动当成原文存回去。
+   · 文字 / 位置 / 心情进 localStorage（很小、同步读得快）；
+     图片和语音是二进制，进 IDB，挂在伪 entryId '__draft__' 下，id 记在草稿里。
+     这样不用给数据库加仓库（不必升 DB_VER），也复用现有的取图/取音逻辑。
+   · 草稿是"尽力而为"：存不下（配额满、隐私模式）就静默放弃，
+     绝不能因为存草稿失败而打断正在写的人。
+   ========================================================================== */
+var DRAFT_KEY = 'wd_draft';
+var DRAFT_OWNER = '__draft__';
+var Draft = (function () {
+  var timer = null;
+
+  function readRaw() {
+    var d = null;
+    try { d = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null'); } catch (e) {}
+    return (d && typeof d === 'object') ? d : null;
+  }
+  function meaningful(rec) {
+    return !!(rec && ((rec.text || '').trim() ||
+      (rec.imageIds || []).length || (rec.audioIds || []).length));
+  }
+  function clearStorage() {
+    try { localStorage.removeItem(DRAFT_KEY); } catch (e) {}
+  }
+  /** 顶部那条小字：有草稿才出现 */
+  function paint(ts) {
+    var bar = $('#draftBar');
+    if (!bar) return;
+    if (!ts) { bar.innerHTML = ''; bar.hidden = true; return; }
+    var d = new Date(ts);
+    bar.innerHTML = '<i></i><b>草稿已自动保存</b><span>' +
+      pad2(d.getHours()) + ':' + pad2(d.getMinutes()) + '</span>' +
+      '<button type="button" data-draft-clear>清空</button>';
+    bar.hidden = false;
+  }
+
+  function saveNow() {
+    timer = null;
+    if (State.editingId) return Promise.resolve();   // 编辑原文不存草稿
+    var text = $('#composerText') ? $('#composerText').value : '';
+    var imgs = State.draftImages || [];
+    var auds = State.draftAudios || [];
+    var imageIds = imgs.map(function (it) { return it.id; });
+    var audioIds = auds.map(function (a) { return a.id; });
+    var prev = readRaw() || {};
+    // 这次被移出草稿的图 / 语音：顺手从库里删掉，否则会一直占着空间
+    (prev.imageIds || []).forEach(function (id) {
+      if (imageIds.indexOf(id) < 0) Store.deleteImage(id);
+    });
+    (prev.audioIds || []).forEach(function (id) {
+      if (audioIds.indexOf(id) < 0) Store.deleteAudio(id);
+    });
+
+    return Promise.all(
+      imgs.map(function (it, idx) {
+        return Store.putImage({
+          id: it.id, entryId: DRAFT_OWNER, w: it.w, h: it.h,
+          size: it.blob ? it.blob.size : 0, order: idx, blob: it.blob
+        });
+      }).concat(auds.map(function (a, idx) {
+        return Store.putAudio({
+          id: a.id, entryId: DRAFT_OWNER, order: idx,
+          duration: a.duration, size: a.size || (a.blob ? a.blob.size : 0),
+          mime: a.mime || '', blob: a.blob
+        });
+      }))
+    ).then(function () {
+      var rec = {
+        text: text,
+        imageIds: imageIds,
+        audioIds: audioIds,
+        location: (State.draftLocation || '').trim(),
+        mood: State.draftMood || 0,
+        updatedAt: Date.now()
+      };
+      // 空草稿不落盘：删光文字后该彻底消失，而不是留一个"空草稿"在下次打开时被回填
+      if (meaningful(rec)) {
+        try { localStorage.setItem(DRAFT_KEY, JSON.stringify(rec)); } catch (e) {}
+        paint(rec.updatedAt);
+      } else {
+        clearStorage();
+        paint(0);
+      }
+    }).catch(function (err) {
+      console.warn('草稿没存上', err);
+    });
+  }
+  /** 攒一下再存：边打字边写库没必要，停手 700ms 存一次就够 */
+  function schedule() {
+    if (State.editingId) return;
+    if (timer) clearTimeout(timer);
+    timer = setTimeout(saveNow, 700);
+  }
+  /**
+   * 取回草稿。返回 null（没有）或 { text, location, mood, images, audios, updatedAt }。
+   * 图片/语音按 id 从库里捞，捞不到的（比如被清空过）直接丢掉，不阻断回填。
+   */
+  function load() {
+    var rec = readRaw();
+    if (!meaningful(rec)) return Promise.resolve(null);
+    var imgJob = Promise.all((rec.imageIds || []).map(function (id) {
+      return Store.getImage(id).then(function (r) {
+        if (!r || !r.blob) return null;
+        return imageURL(id).then(function (url) {
+          return url ? { id: id, blob: r.blob, w: r.w, h: r.h, url: url } : null;
+        });
+      });
+    }));
+    var audJob = Promise.all((rec.audioIds || []).map(function (id) {
+      return Store.getAudio(id).then(function (r) {
+        return (r && r.blob) ? {
+          id: id, blob: r.blob, mime: r.mime || '',
+          duration: r.duration || 0, size: r.size || r.blob.size || 0
+        } : null;
+      });
+    }));
+    return Promise.all([imgJob, audJob]).then(function (res) {
+      return {
+        text: rec.text || '',
+        location: rec.location || '',
+        mood: Number(rec.mood) || 0,
+        updatedAt: rec.updatedAt || 0,
+        images: res[0].filter(Boolean),
+        audios: res[1].filter(Boolean)
+      };
+    });
+  }
+  /**
+   * 扔掉草稿。
+   * @param opts.keepBlobs true = 只清记录、不删图（发表成功时用：那些 blob
+   *        已经归属到这篇日记名下了，删掉等于把刚发的图的图删了）。
+   */
+  function clear(opts) {
+    opts = opts || {};
+    if (timer) { clearTimeout(timer); timer = null; }
+    var rec = readRaw();
+    if (rec && !opts.keepBlobs) {
+      (rec.imageIds || []).forEach(function (id) { Store.deleteImage(id); });
+      (rec.audioIds || []).forEach(function (id) { Store.deleteAudio(id); });
+    }
+    clearStorage();
+    paint(0);
+  }
+
+  return { schedule: schedule, saveNow: saveNow, load: load, clear: clear, read: readRaw, paint: paint };
+})();
+
 /* ---------------- 发布 / 编辑 ---------------- */
 /**
  * 打开发布页。
@@ -6437,7 +6733,24 @@ function openComposer(entry, opts) {
   } else {
     State.draftAudios = [];
   }
-  Promise.all([job, audioJob]).then(function () {
+  // 新写日记时把上次没写完的草稿捞回来（编辑原文时绝不回填，理由见 Draft 模块的注释）
+  var draftJob = entry ? Promise.resolve(null) : Draft.load();
+
+  Promise.all([job, audioJob, draftJob]).then(function (res) {
+    var d = res[2];
+    if (d) {
+      $('#composerText').value = d.text || '';
+      State.draftLocation = d.location || '';
+      State.draftMood = d.mood || 0;
+      // 纯文字模式（长按相机进来）不收图：那里本来就没有配图入口，塞进去也看不见
+      State.draftImages = State.textOnly ? [] : d.images;
+      State.draftAudios = State.textOnly ? [] : d.audios;
+      // 把"有一份草稿被我捡回来了"讲明白，否则用户会以为上次写的是幻觉
+      Draft.paint(d.updatedAt || Date.now());
+      toast('接着上次没写完的继续');
+    }
+    autoGrow();
+    updateCounter();
     renderComposerGrid();
     renderLocationRow();
     renderMoodRow();
@@ -6517,10 +6830,12 @@ function openLocationDialog() {
       { label: '清空', onClick: function () {
         State.draftLocation = '';
         renderLocationRow();
+        Draft.schedule();
       } },
       { label: '保存', style: 'primary', onClick: function (vals) {
         State.draftLocation = (vals[0] || '').trim();
         renderLocationRow();
+        Draft.schedule();
       } }
     ]
   });
@@ -6530,6 +6845,9 @@ function openLocationDialog() {
 function renderComposerGrid() {
   var grid = $('#composerGrid');
   var ab = document.querySelector('.audio-block');
+  // 配图/语音一变就排一次草稿保存：所有增删路径最后都会走到这里，
+  // 分散到各个按钮上写容易漏（漏了就是"图没了、字还在"这种半截草稿）
+  Draft.schedule();
   if (ab) ab.style.display = State.textOnly ? 'none' : '';
   // 纯文字模式：整个配图区收起来，连「+」都不给，想配图重新点一次相机就行
   if (State.textOnly) {
@@ -6702,6 +7020,9 @@ function publishCore(text, imgs, audios, location) {
       State.draftAudios = [];
       State.draftLocation = '';
       State.draftMood = 0;
+      // 草稿记录到此为止。**只清记录、不删图**：这些 blob 刚刚已经挂到这篇日记名下，
+      // 按 id 删掉就等于把刚发出去的图删了。
+      Draft.clear({ keepBlobs: true });
       // 这篇的时间如果落在当前筛选之外（比如正筛着 9 月、现在发的是 10 月），
       // 就把筛选放开 —— 否则发表后切回时间线看不到它，像是没发出去
       ensureVisibleInFilter((old && old.createdAt) ? old.createdAt : now);
@@ -6757,6 +7078,7 @@ function bindLongPress(root, selector, handler) {
 /* ---------------- 设置页渲染 ---------------- */
 function renderSettings() {
   renderProfile();
+  renderBackupRow();
   Store.usage().then(function (bytes) {
     var hint = $('#exportHint');
     var bar = $('#storageBar');
@@ -6922,6 +7244,8 @@ function exportBackup(pass, includeAudio) {
   var count = 0;
   var onSaved = function (uri) {
     saved = true;
+    // 文件落盘才算备份成功（分享面板崩掉也不影响这个记录），提醒条随之撤掉
+    markBackupDone();
     // uri 只有原生分支才有；网页版走 <a download>，直接说下载完成。
     toast(uri ? '备份已生成，正在打开分享面板…'
       : '已导出 ' + count + ' 篇日记到下载目录', 2600);
@@ -6961,6 +7285,7 @@ function exportTextBackup(fmt) {
       fmt === 'md' ? 'text/markdown' : 'text/plain',
       function (uri) {
         saved = true;
+        markBackupDone();
         toast(uri ? '备份已生成，正在打开分享面板…'
           : '已导出 ' + entries.length + ' 篇日记到下载目录', 2600);
       });
@@ -7632,11 +7957,91 @@ function pinPress(k) {
 /* ==========================================================================
    8. 主题
    ========================================================================== */
+
 function applyTheme(theme) {
   var dark = theme === 'dark';
   $('#app').setAttribute('data-theme', dark ? 'dark' : 'light');
   document.querySelector('meta[name=theme-color]').setAttribute('content', dark ? '#0F0F0F' : '#EDEDED');
   syncNativeStatusBar(dark);   // App 内同步系统状态栏；浏览器里是空操作
+}
+
+/* ---------------- 换主题：从手指那一点扩散开 ----------------
+   ThemeAnim.ms 单独放在对象里（不是常量），探针/演示可以把它拨慢拍中间帧。 */
+var ThemeAnim = { ms: 300, until: 0, rect: null };
+function reduceMotion() {
+  return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+}
+/**
+ * 切主题。origin 是手指落点（页面坐标），没有就退到屏幕中心。
+ * 三条路优先级：视图过渡扩散 → 颜色渐变 → 硬切（减弱动态效果时）。
+ */
+function switchTheme(next, originX, originY) {
+  var dark = next === 'dark';
+  var run = function () {
+    applyTheme(next);
+    // 开关的 on 态跟着一起翻，让它落在"新主题"那一帧里，
+    // 而不是等扩散完了才跳一下
+    var sw = $('#switchTheme');
+    if (sw) sw.classList.toggle('on', dark);
+  };
+  if (reduceMotion()) { run(); return; }
+
+  var x = typeof originX === 'number' ? originX : (window.innerWidth / 2);
+  var y = typeof originY === 'number' ? originY : (window.innerHeight / 2);
+  var canVT = typeof document.startViewTransition === 'function';
+
+  if (!canVT) {
+    /* 退化方案：挂上 .theme-fade，等颜色过渡完再摘掉。
+       用 transitionend 记账不可靠（几十个元素各报一次），直接定时。 */
+    var app = $('#app');
+    app.classList.add('theme-fade');
+    run();
+    clearTimeout(switchTheme._t);
+    switchTheme._t = setTimeout(function () { app.classList.remove('theme-fade'); }, 380);
+    return;
+  }
+
+  /* 半径要够到离这点最远的那个角，否则大屏上圆扩不满、边上会留一圈没换掉 */
+  var r = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y));
+  // 扩散期间整页是"照片"，点下去命中的是 html 本身，真控件收不到 click。
+  // 记下窗口期和开关的位置：这段时间里再点开关，由下面那个兜底监听补一次切换。
+  var sb = $('#setTheme');
+  ThemeAnim.rect = sb ? sb.getBoundingClientRect() : null;
+  ThemeAnim.until = Date.now() + ThemeAnim.ms + 80;
+  var vt = document.startViewTransition(run);
+  vt.ready.then(function () {
+    document.documentElement.animate(
+      { clipPath: ['circle(0px at ' + x + 'px ' + y + 'px)', 'circle(' + r + 'px at ' + x + 'px ' + y + 'px)'] },
+      {
+        duration: ThemeAnim.ms,
+        easing: 'cubic-bezier(.22,.68,.24,1)',   // 先快后缓：手指一抬就铺开，收尾不突兀
+        pseudoElement: '::view-transition-new(root)'
+      }
+    );
+  }).catch(function () { /* 视图过渡被打断（比如这时候退到后台），新主题已经切好了，忽略 */ });
+
+  /* 这一轮播完再把"攒下的那一下"补上。不在这里直接再开一次视图过渡 ——
+     过渡还活着的时候又开一个，WebView 会卡在等下一帧上（实测把渲染进程挂住）。 */
+  clearTimeout(switchTheme._drain);
+  switchTheme._drain = setTimeout(function () {
+    ThemeAnim.until = 0;
+    ThemeAnim.rect = null;
+    var p = ThemeAnim.pending;
+    ThemeAnim.pending = null;
+    if (p) toggleTheme(p.x, p.y);
+  }, ThemeAnim.ms + 90);
+}
+/** 切一次主题（读当前值取反）。设置行和"扩散期间的兜底点击"都走这一条 */
+function toggleTheme(originX, originY) {
+  // 这一轮还在扩散：先攒着，播完立刻补上（连点两下就是"切过去又切回来"）
+  if (Date.now() < ThemeAnim.until) {
+    ThemeAnim.pending = { x: originX, y: originY };
+    return;
+  }
+  var next = Meta.data.theme === 'dark' ? 'light' : 'dark';
+  Meta.save({ theme: next });
+  switchTheme(next, originX, originY);
+  renderSettings();
 }
 
 /* ==========================================================================
@@ -7856,10 +8261,21 @@ function bindEvents() {
   /* --- 发布页 --- */
   $('#btnCancelCompose').addEventListener('click', function () {
     VoiceRecorder.cancel();
-    if ($('#composerText').value.trim() || State.draftImages.length || (State.draftAudios || []).length) {
+    var hasContent = $('#composerText').value.trim() || State.draftImages.length || (State.draftAudios || []).length;
+    /*
+     * 自动保存之后，"返回"不再意味着"内容没了"：
+     *   新写日记 → 退出时留着草稿，下次进来接着写（想彻底清掉点草稿条上的「清空」）；
+     *   编辑原文 → 还是原来那套"放弃修改"，因为草稿只记新写的东西。
+     */
+    if (State.editingId) {
+      if (!hasContent) {
+        State.draftAudios = [];
+        hideScreen('#screen-composer');
+        return;
+      }
       openDialog({
-        title: '放弃这次编辑？',
-        text: '已输入的内容不会被保存。',
+        title: '放弃这次修改？',
+        text: '改过的内容不会被保存，这篇日记保持原样。',
         buttons: [
           { label: '继续编辑' },
           {
@@ -7887,12 +8303,35 @@ function bindEvents() {
           }
         ]
       });
-    } else {
+      return;
+    }
+    if (!hasContent) {
+      Draft.clear();               // 顺手把可能残留的空草稿清干净
       State.draftAudios = [];
       hideScreen('#screen-composer');
+      return;
     }
+    openDialog({
+      title: '先存成草稿？',
+      text: '已经替你存好了，下次写日记会接着这次的内容。想彻底不要，点发布页顶上那条「清空」。',
+      buttons: [
+        { label: '继续编辑' },
+        {
+          label: '退出（保留草稿）', style: 'primary', onClick: function () {
+            // 立刻落一次盘，不等 700ms 的攒批 —— 用户很可能马上就把应用划掉了
+            Draft.saveNow().then(function () {
+              State.draftImages = [];
+              State.draftAudios = [];
+              State.editingId = null;
+              hideScreen('#screen-composer');
+              loadHome();
+            });
+          }
+        }
+      ]
+    });
   });
-  $('#composerText').addEventListener('input', function () { autoGrow(); updateCounter(); updatePublishState(); });
+  $('#composerText').addEventListener('input', function () { autoGrow(); updateCounter(); updatePublishState(); Draft.schedule(); });
   $('#composerGrid').addEventListener('click', function (ev) {
     if (ev.target.closest('#btnAddImage')) { pickImages(); return; }
     var del = ev.target.closest('[data-del]');
@@ -7904,6 +8343,28 @@ function bindEvents() {
   });
   $('#btnPublish').addEventListener('click', publish);
   $('#btnLocation').addEventListener('click', openLocationDialog);
+  /* --- 草稿条上的「清空」：连库里的图/语音一起删掉，不是只清输入框 --- */
+  $('#draftBar').addEventListener('click', function (ev) {
+    if (!ev.target.closest('[data-draft-clear]')) return;
+    $('#composerText').value = '';
+    State.draftImages = [];
+    State.draftAudios = [];
+    State.draftLocation = '';
+    State.draftMood = 0;
+    Draft.clear();
+    autoGrow(); updateCounter(); updatePublishState();
+    renderComposerGrid(); renderLocationRow(); renderMoodRow();
+    toast('草稿已清空');
+  });
+  /* --- 备份提醒条：去备份 / 暂时别念 --- */
+  $('#bkBar').addEventListener('click', function (ev) {
+    if (ev.target.closest('[data-bk-go]')) { gotoExportRow(); return; }
+    if (ev.target.closest('[data-bk-x]')) {
+      Meta.save({ backupSnoozeUntil: Date.now() + BACKUP_SNOOZE_DAYS * 86400000 });
+      paintBackupBar();
+      toast(BACKUP_SNOOZE_DAYS + ' 天内不再提醒', 1800);
+    }
+  });
   // 心情：整行一个委托，点哪张脸就选哪档；再点同一张取消
   $('#moodRow').addEventListener('click', function (ev) {
     var btn = ev.target && ev.target.closest ? ev.target.closest('[data-mood]') : null;
@@ -7929,6 +8390,7 @@ function bindEvents() {
         State.draftAudios.push({ id: uid(), blob: blob, mime: mime, duration: ms, size: blob.size });
         renderComposerAudios();
         updatePublishState();
+        Draft.schedule();
         toast('已添加语音 ' + fmtVoiceTime(ms), 1800);
       },
       function (msg) { renderComposerAudios(); toast(msg, 2800); }
@@ -7946,6 +8408,7 @@ function bindEvents() {
       State.draftAudios = (State.draftAudios || []).filter(function (a) { return a.id !== did; });
       renderComposerAudios();
       updatePublishState();
+      Draft.schedule();
       return;
     }
     var play = ev.target.closest('[data-audio-play]');
@@ -8106,12 +8569,21 @@ function bindEvents() {
   $('#setChangePin').addEventListener('click', askChangePin);
   // 「关闭密码」：微信式的独立入口 —— 删掉密码本身，不只是把开关拨灰
   $('#setClosePin').addEventListener('click', askClosePin);
-  $('#setTheme').addEventListener('click', function () {
-    var next = Meta.data.theme === 'dark' ? 'light' : 'dark';
-    Meta.save({ theme: next });
-    applyTheme(next);
-    renderSettings();
+  $('#setTheme').addEventListener('click', function (ev) {
+    // 落点用真实手指位置：圆就从你点的那个开关处铺开
+    toggleTheme(ev.clientX, ev.clientY);
   });
+  /* 扩散那 0.3 秒里，页面命中的是一张快照（ev.target 会是 <html>），
+     手快连点第二下会被吃掉。这里补一次：命中的是 html、且落点在开关范围内，
+     就算作又点了一下开关。只兜这一种情况，别的地方不插手。 */
+  document.addEventListener('click', function (ev) {
+    if (Date.now() > ThemeAnim.until) return;
+    if (ev.target !== document.documentElement) return;
+    var r = ThemeAnim.rect;
+    if (!r) return;
+    if (ev.clientX < r.left || ev.clientX > r.right || ev.clientY < r.top || ev.clientY > r.bottom) return;
+    toggleTheme(ev.clientX, ev.clientY);
+  }, true);
   /* 离开后自动上锁：点整行弹选择面板。
      原来是「点一下切下一档」，四档要循环点好几次才能看全有哪些选项，
      手一抖还会滑过去，也看不出自己当前停在哪一档。 */
@@ -8189,6 +8661,7 @@ function bindEvents() {
         { label: '取消' },
         {
           label: '仍要清空', style: 'danger', onClick: function () {
+            Draft.clear();          // 草稿也算"全部日记"的一部分，别留着半篇
             Store.clearAll().then(function () {
               urlCache.forEach(function (u) { URL.revokeObjectURL(u); });
               urlCache.clear();
@@ -8515,6 +8988,7 @@ function bindEvents() {
         { label: '取消' },
         {
           label: '清空数据', style: 'danger', onClick: function () {
+            Draft.clear();
             Store.clearAll().then(function () {
               urlCache.forEach(function (u) { URL.revokeObjectURL(u); });
               urlCache.clear();
@@ -8690,6 +9164,8 @@ window.__diary__ = {
   renderSettings: renderSettings, renderProfile: renderProfile,
   syncTabBack: syncTabBack,
   Native: Native, handleBackKey: handleBackKey, applyTheme: applyTheme,
+  /* 换主题的瞬间动画：探针要把它拨慢、还要能走"没有视图过渡"的退化路径 */
+  switchTheme: switchTheme, toggleTheme: toggleTheme, ThemeAnim: ThemeAnim, reduceMotion: reduceMotion,
   showLock: showLock, hideLock: hideLock, exportBackup: exportBackup, confirmExport: confirmExport,
   enableLock: enableLock, disableLock: disableLock, clearPin: clearPin,
   showUnlock: showUnlock, askClosePin: askClosePin, askChangePin: askChangePin,
@@ -8715,6 +9191,10 @@ window.__diary__ = {
   /* 心情 */
   MOODS: MOODS, moodIcon: moodIcon, moodName: moodName,
   renderMoodRow: renderMoodRow, toggleMood: toggleMood, moodStatCard: moodStatCard,
+  /* 草稿自动保存 / 备份提醒：回归脚本要能直接读写草稿、造"很久没备份"的状态 */
+  Draft: Draft, paintBackupBar: paintBackupBar, markBackupDone: markBackupDone,
+  daysSinceBackup: daysSinceBackup, backupDue: backupDue, renderBackupRow: renderBackupRow,
+  BACKUP_REMIND_DAYS: BACKUP_REMIND_DAYS, BACKUP_SNOOZE_DAYS: BACKUP_SNOOZE_DAYS,
   /* 置顶 */
   PIN_MAX: PIN_MAX, isPinned: isPinned, togglePin: togglePin, openPostMenu: openPostMenu,
   /* 跳转定位：回归脚本要验证"被筛掉 / 被置顶"这两种目标也能跳得到 */

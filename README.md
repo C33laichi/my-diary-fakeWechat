@@ -46,6 +46,11 @@
 <td align="center"><img src="docs/screenshots/mood-timeline.jpg" width="190" alt="时间线心情"><br><sub>时间线上昵称后面带一枚</sub></td>
 <td align="center"><img src="docs/screenshots/stats-mood.png" width="190" alt="心情统计"><br><sub>统计 · 30 天色带与五档分布</sub></td>
 </tr>
+<tr>
+<td align="center"><img src="docs/screenshots/draft-bar.jpg" width="190" alt="草稿"><br><sub>写一半退出，草稿替你留着</sub></td>
+<td align="center"><img src="docs/screenshots/backup-remind.jpg" width="190" alt="备份提醒"><br><sub>久没备份，时间线顶上提一句</sub></td>
+<td align="center"><img src="docs/screenshots/theme-switch.jpg" width="190" alt="换主题"><br><sub>换主题 · 从指尖铺开</sub></td>
+</tr>
 </table>
 
 <p align="center">
@@ -90,7 +95,9 @@
   <tr><td nowrap style="white-space:nowrap">统计</td><td>分「概况 / 节奏 / 内容 / 记账」四段：<b>年度写作热力图</b>（可按年份回看，颜色深浅 = 当天字数）、<b>近 12 个月月度字数</b>柱状图、<b>近 6 个月每篇字数走势</b>、<b>写作时段</b>（一天 24 小时 / 一周七天）、<b>句式习惯</b>（每 100 字逗号密度 → 短句流 / 行文平实 / 长句流）；最后一段是记账：本月支出 / 笔数 / 日均，加上<b>本月每天的支出柱状图</b>、花得最多的一天、最大一笔、一共记了几天。明细互相能推导的存量项已合并，全部只在本机计算，样本不足时如实显示，不硬下结论</td></tr>
   <tr><td nowrap style="white-space:nowrap">记账</td><td>首页「记一笔」，选分类、敲金额就完事，<b>系统键盘不会弹出来</b>；10 个手绘线性分类（吃、行、买、日用、娱乐、医疗、学习、住、人情、其他），备注可填可不填。想补记前几天的账，点日期改成那一天就行，<b>未来的日子选不了</b>。账单页一眼看完本月花了多少、几笔、日均多少、钱都花在哪类，下面按天列出每一笔；统计页也多出一段，把本月的日子画成柱状图，点一根就知道那天花了多少</td></tr>
   <tr><td nowrap style="white-space:nowrap">密码锁</td><td>可选的 6 位 PIN；离开后自动上锁</td></tr>
-  <tr><td nowrap style="white-space:nowrap">深色模式</td><td>跟随设置切换，App 内状态栏也会跟着变</td></tr>
+  <tr><td nowrap style="white-space:nowrap">草稿</td><td>写的时候一直在存：停手约 1 秒就落盘，正文、位置、心情、已选的图和语音都在。写到一半退出会问「先存成草稿？」，下次进发布页自动接上；发出去之后草稿自动清掉。改旧日记不留草稿，免得把没想好的改动当正文存回去</td></tr>
+  <tr><td nowrap style="white-space:nowrap">备份提醒</td><td>超过 7 天没导出过备份，时间线上方提一句「N 天没备份了，手机丢了找不回」，点「去备份」直接跳到导出并高亮。<b>点了 × 就歇三天</b>，导出成功后自动消失，一篇日记都没有时不催</td></tr>
+  <tr><td nowrap style="white-space:nowrap">深色模式</td><td>跟随设置切换，App 内状态栏也会跟着变；换的时候<b>从你手指点的位置铺开一个圆</b>把新主题带出来，不硬切（老 WebView 退成整屏颜色渐变，系统开了「减弱动态效果」就直接切）</td></tr>
   <tr><td nowrap style="white-space:nowrap">备份</td><td>导出 / 导入 JSON（含图片与账目，可原样恢复）、<b>加密 JSON</b>（<code>.dbak</code>，PBKDF2-SHA256 派生 + AES-GCM，需另设口令）、纯文本、Markdown；手机上导出走<b>系统分享面板</b>，可直接存网盘 / 发给自己。以前导出的备份照样能导回来，不会因为现在多了账目而失败</td></tr>
   <tr><td nowrap style="white-space:nowrap">响应式</td><td>手机底部标签栏 → 平板居中单列 → 桌面左侧导航栏；<b>手机横屏单独适配</b></td></tr>
   </tbody>
@@ -227,6 +234,19 @@ node _verify/apk_peek.mjs my-diary-v2.11-release.apk
 ```
 
 ## 更新记录
+
+### v2.15.0 · 草稿、备份提醒、换主题
+
+- 写日记写到一半退出，内容替你留着：正文、位置、心情、已选的图和语音都在，下次进来说一句「接着上次没写完的继续」就回来了
+- 草稿是自动的，不用点保存：停手约 1 秒就存好，顶部一条细横条写着「草稿已自动保存 10:33」，旁边「清空」能把这份草稿连图一起删掉
+- 返回时不再问「要丢弃吗」，改成「先存成草稿？」——默认就是把字留住，想丢才点丢掉
+- 改旧日记不会留草稿，存的反而是新写的那篇；草稿发出去以后自动消失，不会长期占地方
+- 很久没备份，时间线顶上会提一句：「10 天没备份了，手机丢了找不回」，右边一个「去备份」，点了直接跳到「导出备份」并闪一下
+- 这条只是提醒，不挡手：点 × 就三天内不再念；导出成功后就不出现；一篇日记都没有时也不会催
+- 「我的」里多一行「上次备份：3 天前」，不用猜自己上次什么时候备的
+- 换深色 / 浅色时不再是硬切：从你手指点的那个开关位置铺开一个圆，把新主题带出来，约 0.3 秒收工
+- 老一些的 WebView 没有这个能力，就退成整屏颜色渐变，同样是过渡而不是闪一下
+- 系统开着「减弱动态效果」时直接切；扩散那 0.3 秒里连点第二下也不会被吃掉，会接着再切回来
 
 ### v2.14.0 · 检查更新
 
