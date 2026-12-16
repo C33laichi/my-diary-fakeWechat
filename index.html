@@ -731,6 +731,13 @@ input,textarea{font-family:inherit}
 .tabbar .tab svg{display:block}
 .tabbar .tab.on{color:var(--green)}
 .tabbar .tab:active{opacity:.55}
+/* 有新版本、且还没去看过：「我的」上挂一个小红点（看过那个面板就消） */
+.tabbar .tab{position:relative}
+.tabbar .tab.has-update::after{
+  content:'';position:absolute;top:7px;left:calc(50% + 8px);
+  width:8px;height:8px;border-radius:50%;background:#FA5151;
+  box-shadow:0 0 0 2px var(--nav);
+}
 .tabbar .brand{display:none}
 
 /* 悬浮「写日记」按钮（层级低于 .screen.page，打开发布页时自动让位） */
@@ -5836,6 +5843,14 @@ function closeViewer() {
 
 /* ---------------- 操作面板 / 对话框 ---------------- */
 var maskTimer = null;
+/*
+ * 弹窗被关掉时的回调（同一时刻只可能有一个"正在等我异步结果"的弹窗）。
+ * 存在的理由：检查更新是异步的，结果回来时用户很可能已经把面板关了；
+ * 靠"看遮罩还在不在"判断会踩到时序 —— 打开弹窗那一帧遮罩的 show 类还没加上，
+ * 结果先回来就会被误判成"已关闭"，界面于是永远停在"未检查"（真踩过）。
+ * 所以改成显式的关闭通知：谁关的（按钮 / 点遮罩 / 返回键）都会走到 closeMask。
+ */
+var maskCloseHook = null;
 function openSheet(items) {
   clearTimeout(maskTimer);          // 关键：取消上一个面板遗留的关闭定时器
   var sheet = $('#actionSheet');
@@ -5862,9 +5877,155 @@ function openSheet(items) {
  * 导出路径先按平台给静态兜底，原生端再用 Filesystem.getUri() 取真实目录校正。
  */
 /* 网页兜底版本：原生包以 App.getInfo() 读到的 versionName 为准，这里只是读不到插件时的退路 */
-var APP_FALLBACK_VERSION = '2.13.1';
+var APP_FALLBACK_VERSION = '2.14.0';
 /* 构建日期：打包当天由打包脚本固化进此常量，不是打开「关于」弹窗当天 */
-var APP_BUILD_DATE = '2026-12-09';
+var APP_BUILD_DATE = '2026-12-16';
+
+/* ------------------------------------------------------------------
+ * 检查更新：只「查」和「打开下载页」，不在应用内下载、不拉起安装器。
+ *
+ * 为什么不做到"点一下就自动装好"：
+ *   那需要 REQUEST_INSTALL_PACKAGES 权限 + 一个能拉起系统安装器的原生插件，
+ *   而且用户还要单独授权「安装未知应用」；包下到一半断了更麻烦。
+ *   这里的价值只是"知道有没有新版"，装包本来也就是点两下。
+ *
+ * 四条踩过就知道的规矩：
+ *   ① 版本号不能按字符串比 —— "2.13" < "2.9" 在字符串比较里成立，必须逐段比数字；
+ *   ② 检查失败必须说人话，点了没反应会被当成功能坏了；
+ *   ③ 结果缓存 6 小时：GitHub 对未鉴权请求限流 60 次/小时/IP；
+ *   ④ 版本真相只在 Release 的 tag 上（v2.13.1），App 里的版本号是打包时写进去的。
+ * ------------------------------------------------------------------ */
+var UPDATE_API = 'https://api.github.com/repos/C33laichi/my-diary-fakeWechat/releases/latest';
+var UPDATE_CACHE = 'wd_update';          // { at, rel:{tag,name,page,apk,date} }
+var UPDATE_TTL = 6 * 3600 * 1000;        // 6 小时
+
+/** "v2.13.1" → [2,13,1]；认不出来的段一律当 0，绝不返回 NaN 去污染比较 */
+function parseVer(v) {
+  return String(v == null ? '' : v).replace(/^v/i, '').trim().split(/[.\-+_]/)
+    .map(function (s) { var n = parseInt(s, 10); return isNaN(n) ? 0 : n; });
+}
+/** a>b 返回正数，相等 0，a<b 负数。缺的段按 0 补（2.13 与 2.13.0 视为相同） */
+function cmpVer(a, b) {
+  var x = parseVer(a), y = parseVer(b), n = Math.max(x.length, y.length);
+  for (var i = 0; i < n; i++) {
+    var d = (x[i] || 0) - (y[i] || 0);
+    if (d) return d;
+  }
+  return 0;
+}
+
+/** 拉最新 Release。只取前端真正要用的四个字段，别把整包 JSON 缓存下来 */
+function fetchLatestRelease() {
+  var ctl = null, timer = 0;
+  var opts = { headers: { Accept: 'application/vnd.github+json' }, cache: 'no-store' };
+  try {
+    ctl = new AbortController();
+    opts.signal = ctl.signal;
+    timer = setTimeout(function () { try { ctl.abort(); } catch (e) {} }, 9000);
+  } catch (e) { /* 老 WebView 没有 AbortController：不加超时，靠下面的 catch 兜 */ }
+
+  return fetch(UPDATE_API, opts).then(function (r) {
+    clearTimeout(timer);
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return r.json();
+  }).then(function (j) {
+    var apk = (j.assets || []).filter(function (a) { return /\.apk$/i.test(a.name || ''); })[0];
+    return {
+      tag: String(j.tag_name || j.name || ''),
+      page: j.html_url || '',
+      apk: apk ? apk.browser_download_url : '',
+      date: j.published_at || ''
+    };
+  }).catch(function (e) {
+    clearTimeout(timer);
+    throw e;
+  });
+}
+
+/**
+ * 拿最新版本。命中缓存就直接给，force=true 才真的发请求。
+ * 缓存只在这台机器上，换机第一次必然是真请求。
+ */
+function checkUpdate(force) {
+  if (!force) {
+    try {
+      var c = JSON.parse(localStorage.getItem(UPDATE_CACHE) || 'null');
+      if (c && c.rel && c.rel.tag && (Date.now() - c.at) < UPDATE_TTL) return Promise.resolve(c.rel);
+    } catch (e) { /* 缓存坏了就当没有 */ }
+  }
+  return fetchLatestRelease().then(function (rel) {
+    if (rel && rel.tag) {
+      try { localStorage.setItem(UPDATE_CACHE, JSON.stringify({ at: Date.now(), rel: rel })); } catch (e) {}
+    }
+    return rel;
+  });
+}
+
+/** "2026-12-09T12:03:50Z" → "12月9日"（Release 的发布时间，用来看新旧） */
+function relDateText(iso) {
+  if (!iso) return '';
+  var d = new Date(iso);
+  if (isNaN(d.getTime())) return '';
+  return (d.getMonth() + 1) + '月' + d.getDate() + '日';
+}
+
+/**
+ * 打开外部链接。
+ * 原生端直接改 location.href —— Capacitor 的 WebViewClient 遇到非应用域名的地址
+ * 会转交给系统浏览器（见 Bridge.launchIntent），WebView 自己不会离开页面。
+ * 网页端走 window.open，别把当前这页顶掉。
+ */
+function openExternal(url) {
+  if (!url) return;
+  if (Native.isNative) { window.location.href = url; return; }
+  try { window.open(url, '_blank', 'noopener'); } catch (e) { location.href = url; }
+}
+
+/* ---- 启动时那一次检查：不打扰，只在确实有新版本时挂个红点 ---- */
+
+var UPDATE_SEEN = 'wd_update_seen';   // 已经看过哪个 tag 的更新（看过就不再挂点）
+
+/** 当前安装版本号：原生读安装包里的 versionName，网页端用打包时写死的兜底值 */
+function currentVersion() {
+  var App = Native.isNative ? Native.plugin('App') : null;
+  if (App && App.getInfo) {
+    return App.getInfo().then(function (i) {
+      return (i && i.version) ? String(i.version) : APP_FALLBACK_VERSION;
+    }).catch(function () { return APP_FALLBACK_VERSION; });
+  }
+  return Promise.resolve(APP_FALLBACK_VERSION);
+}
+
+function markUpdateDot(on) {
+  var t = document.querySelector('.tabbar .tab[data-tab="mine"]');
+  if (t) t.classList.toggle('has-update', !!on);
+}
+
+/**
+ * 根据"查到的最新版"和"当前版本"决定红点。
+ * 看过一次就不再挂（记 tag 在 localStorage）：红点是提醒，不是常驻装饰。
+ */
+function syncUpdateDot(rel, cur) {
+  var newer = !!(rel && rel.tag) && cmpVer(rel.tag, cur) > 0;
+  var seen = '';
+  try { seen = localStorage.getItem(UPDATE_SEEN) || ''; } catch (e) {}
+  markUpdateDot(newer && seen !== rel.tag);
+  return newer;
+}
+
+/**
+ * 启动时静默查一次。
+ * 三点是有意的：
+ *   ① 不阻塞启动 —— 挂在最后，网络慢也不影响进首页；
+ *   ② 失败什么都不做，不弹提示（开机就报"连不上"很烦），用户点开设置面板会再查；
+ *   ③ 走 6 小时缓存，所以"启动时查"并不会每次都打 GitHub。
+ */
+function checkUpdateOnBoot() {
+  checkUpdate(false).then(function (rel) {
+    if (!rel || !rel.tag) return;
+    return currentVersion().then(function (cur) { syncUpdateDot(rel, cur); });
+  }).catch(function () { /* 静默失败 */ });
+}
 
 function openInfoDialog() {
   var APP_ID = 'com.chenchang.diary';
@@ -5893,23 +6054,98 @@ function openInfoDialog() {
     ? '\n（此目录为 App 内部目录，普通人在文件管理器里看不到）' : '';
   var state = { ver: ver, built: built, plat: plat, where: where, pathLine: pathLine, note: note, hiddenNote: hiddenNote };
 
+  /*
+   * 检查更新的三种状态，直接挂在 state 上，render() 一刷新就是最新界面。
+   *   idle / checking / ok / fail
+   * 不用 toast 报错：这个面板本身就是"看版本"的地方，写在这里比弹一下更耐看。
+   */
+  state.upd = { phase: 'idle', rel: null, newer: false };
+  state.rendered = false;
+  state.closed = false;
+  // 面板被关掉（按钮 / 点遮罩 / 返回键都会走 closeMask）时标记一下
+  maskCloseHook = function () { state.closed = true; };
+
+  function updLine() {
+    var u = state.upd;
+    if (u.phase === 'checking') return '检查中…';
+    if (u.phase === 'fail') return '没连上 GitHub（点下面「检查更新」重试）';
+    if (u.phase === 'ok' && u.rel) {
+      if (u.newer) {
+        return u.rel.tag + '（' + (relDateText(u.rel.date) || '新版本') + '发布）';
+      }
+      return '已是最新（' + u.rel.tag + '）';
+    }
+    return '未检查';
+  }
+
   function render() {
+    var u = state.upd;
+    /*
+     * 异步结果回来时，用户很可能已经把面板关了。
+     * 这时只更新状态、绝不重开弹窗 —— 否则面板会"自己弹回来"，
+     * 还顺手挡住底下所有点击（回归里就是这么卡住底部标签栏的）。
+     */
+    if (state.rendered && state.closed) return;
+    state.rendered = true;
+
+    var hasNew = u.phase === 'ok' && u.newer && u.rel;
+    var btns;
+    if (hasNew) {
+      // 三个按钮挤在 390 宽的一行里，标签必须短：四个字就会折成两行（"下载安装/包"）。
+      btns = [
+        { label: '去下载', style: 'primary', keepOpen: true, onClick: function () { openExternal(u.rel.apk || u.rel.page); } },
+        { label: '发布页', keepOpen: true, onClick: function () { openExternal(u.rel.page || u.rel.apk); } },
+        { label: '关闭', onClick: function () { state.closed = true; } }
+      ];
+    } else {
+      btns = [
+        { label: u.phase === 'checking' ? '检查中…' : '检查更新', keepOpen: true, onClick: function () {
+            if (state.upd.phase === 'checking') return;   // 连点不重复发请求
+            runCheck(true);
+          } },
+        { label: '知道了', style: 'primary', onClick: function () { state.closed = true; } }
+      ];
+    }
+
     openDialog({
       title: '设置与关于',
       html: true,
       text: '当前版本：<b>' + state.ver + '</b>\n' +
+        '最新版本：' + updLine() + '\n' +
         '构建日期：' + state.built + '\n' +
         '运行平台：' + state.plat + '\n\n' +
         '备份文件位置：' + state.where + '\n' +
         state.pathLine + state.hiddenNote + '\n\n' +
         '存储方式：' + (Store.mode === 'idb' ? 'IndexedDB（本地数据库）' : '本地存储') + '\n' +
         '日记数据只存在本机，不会上传。',
-      hint: state.note,
-      buttons: [{ label: '知道了', style: 'primary' }]
+      hint: hasNew ? '新版本覆盖安装即可，日记、账本、备份都在，不会丢。' : state.note,
+      buttons: btns
+    });
+  }
+
+  /** force=false 时走 6 小时缓存：打开面板顺手查一次，不打扰也不浪费请求 */
+  function runCheck(force) {
+    state.upd = { phase: 'checking', rel: state.upd.rel, newer: false };
+    render();
+    checkUpdate(force).then(function (rel) {
+      if (!rel || !rel.tag) throw new Error('empty');
+      state.upd = { phase: 'ok', rel: rel, newer: cmpVer(rel.tag, state.ver) > 0 };
+      // 用户已经站在这个面板前看到了，红点就该消；等真装了新版本，下次比较自然为"最新"
+      if (state.upd.newer) {
+        try { localStorage.setItem(UPDATE_SEEN, rel.tag); } catch (e) {}
+      }
+      markUpdateDot(false);
+      render();
+    }).catch(function () {
+      state.upd = { phase: 'fail', rel: null, newer: false };
+      render();
     });
   }
 
   render();
+
+  // 打开面板就静默查一次（有 6 小时缓存时不会真发请求）
+  runCheck(false);
 
   // 原生端：异步读安装包真实版本号 + 真实备份目录，拿到后就地刷新面板
   if (Native.isNative) {
@@ -5918,8 +6154,14 @@ function openInfoDialog() {
 
     if (App && App.getInfo) {
       App.getInfo().then(function (info) {
-        if (info && info.version) state.ver = 'v' + info.version;
-        render();
+        if (info && info.version) {
+          state.ver = 'v' + info.version;
+          // 版本号拿到得比检查结果晚时，重新比一次，别把"已是最新"误报成新版本
+          if (state.upd.phase === 'ok' && state.upd.rel) {
+            state.upd.newer = cmpVer(state.upd.rel.tag, state.ver) > 0;
+          }
+          render();
+        }
       }).catch(function () { /* 读不到就保留兜底版本 */ });
     }
 
@@ -5996,6 +6238,10 @@ function openDialog(opts) {
   requestAnimationFrame(function () { $('#mask').classList.add('show'); });
 }
 function closeMask() {
+  // 通知"正在等我异步结果"的弹窗：它已经关了，别再把自己弹回来
+  var hook = maskCloseHook;
+  maskCloseHook = null;
+  if (hook) { try { hook(); } catch (e) {} }
   // 日期滚轮没点「确定」就关了（点遮罩 / 返回键）＝取消，日期退回打开前那天
   if (DP.backup) {
     State.billDay = DP.backup;
@@ -8421,6 +8667,8 @@ function boot() {
     else showCover();
     $('#app').classList.remove('booting');
     if (pendingRestore) pendingRestore();
+    // 启动时顺手查一次新版（走 6 小时缓存，失败静默）
+    checkUpdateOnBoot();
   }).catch(function (err) {
     console.error(err);
     $('#app').classList.remove('booting');
@@ -8449,6 +8697,9 @@ window.__diary__ = {
   buildTextBackup: buildTextBackup, parseTextBackup: parseTextBackup, doImportText: doImportText,
   parseBackupText: parseBackupText, importBackup: importBackup, doImport: doImport,
   showCover: showCover, togglePostText: togglePostText, showDetail: showDetail, openInfoDialog: openInfoDialog,
+  /* 检查更新：版本比较和拉取都暴露出来，回归脚本要能替换 fetch 造三种情况 */
+  checkUpdate: checkUpdate, cmpVer: cmpVer, parseVer: parseVer,
+  checkUpdateOnBoot: checkUpdateOnBoot, syncUpdateDot: syncUpdateDot, markUpdateDot: markUpdateDot, currentVersion: currentVersion,
   openDialog: openDialog, closeMask: closeMask, openProfileImage: openProfileImage,
   publishCore: publishCore, buildBackup: buildBackup, backupFileName: backupFileName,
   openComposer: openComposer, renderComposerGrid: renderComposerGrid, addImages: addImages,
