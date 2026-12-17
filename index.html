@@ -245,28 +245,92 @@ input,textarea{font-family:inherit}
 .bk-go:active{opacity:.75}
 .bk-x{flex:none;width:26px;height:26px;display:flex;align-items:center;justify-content:center;color:var(--sub);font-size:15px;line-height:1}
 .bk-x:active{opacity:.55}
-/* ---------------- 时间筛选条（时间线 / 相册共用） ----------------
-   做成最多三行 chip：年份 → 该年有记录的月份 → 该月有记录的日期。
-   每一级只在"确实有分支"时出现（只有一年不摆年份行、某年只有一个月就直接摆日期）。
-   横向滚动而不是换行铺满 —— 年份/日期一多（跨四五年、一个月 31 天）换行会把列表顶到屏幕外。
-   只列出**有数据**的年月日：空的日期点进去什么都没有，是个纯粹的噪音（统计页同理）。 */
-.timebar{background:var(--card);border-bottom:.5px solid var(--line);padding:10px 0 2px;position:sticky;top:0;z-index:3}
+/* ---------------- 日期筛选（时间线 / 相册共用） ----------------
+   顶部只留一行入口：日历图标 + 当前范围（默认「全部」）+ 下箭头；筛选生效时多一枚叉号。
+   点开是一张整月日历：有记录的日子带点，点某天直接筛到那天，底部「全部 / 只看这个月」，
+   左右箭头在**有记录的月份**之间前后跳。
+   早先这里是最多三行横向滚动的 chip（年 / 月 / 日）—— 日期一多就要一直划、还找不到边，
+   换成月历后一次能看见整月，也少了两三行占位。 */
+.timebar{background:var(--card);border-bottom:.5px solid var(--line);padding:8px 14px;position:sticky;top:0;z-index:3}
 .timebar[hidden]{display:none}
-.tb-row{
-  display:flex;gap:7px;padding:0 14px 8px;overflow-x:auto;
-  scrollbar-width:none;-webkit-overflow-scrolling:touch;
+.tbar{display:flex;align-items:center;gap:8px}
+.tbar-main{
+  flex:1;min-width:0;display:flex;align-items:center;gap:7px;height:34px;padding:0 12px;
+  border:0;border-radius:10px;background:var(--fill);color:var(--text);
+  font-size:13.5px;-webkit-tap-highlight-color:transparent;
 }
-.tb-row::-webkit-scrollbar{display:none}
-.tb-chip{
-  flex:0 0 auto;padding:5px 13px;border:0;border-radius:14px;
-  font-size:13px;line-height:1.3;background:var(--fill);color:var(--text);
-  cursor:pointer;-webkit-tap-highlight-color:transparent;
-  transition:background .15s,color .15s;
+.tbar-main:active{opacity:.7}
+.tbar-ico{flex:none;color:var(--sub)}
+.tbar-label{flex:1;min-width:0;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tbar-label.on{color:var(--green);font-weight:500}
+.tbar-chev{flex:none;color:var(--sub)}
+.tbar-x{
+  flex:none;width:30px;height:30px;display:flex;align-items:center;justify-content:center;
+  border:0;border-radius:50%;background:var(--fill);color:var(--sub);
+  -webkit-tap-highlight-color:transparent;
 }
-.tb-chip:active{opacity:.75}
-.tb-chip.on{background:var(--green);color:#fff;font-weight:500}
-/* 筛选生效时，给「正在看哪一段」一个明确的交代，免得以为日记丢了 */
-.tb-note{padding:0 14px 8px;font-size:12px;color:var(--sub)}
+.tbar-x:active{opacity:.6}
+
+/* 月历弹层：和记账「记在哪天」那条底部弹层同一套动作（.mask.show 时从下往上推） */
+.cal-sheet{
+  position:absolute;left:0;right:0;bottom:0;background:var(--card);
+  border-radius:16px 16px 0 0;padding-bottom:var(--safe-b);
+  transform:translateY(100%);transition:transform .24s cubic-bezier(.32,.72,0,1);
+}
+.mask.show .cal-sheet{transform:translateY(0)}
+.cal-nav{display:flex;align-items:center;padding:2px 8px 0}
+.cal-step{
+  flex:none;width:42px;height:40px;display:flex;align-items:center;justify-content:center;
+  border:0;background:none;color:var(--text);-webkit-tap-highlight-color:transparent;
+}
+.cal-step:active{opacity:.5}
+.cal-step[disabled]{opacity:.2;pointer-events:none}
+.cal-ym{
+  flex:1;display:flex;align-items:center;justify-content:center;gap:4px;height:40px;
+  border:0;background:none;font-size:15.5px;font-weight:600;color:var(--text-strong);
+  -webkit-tap-highlight-color:transparent;font-variant-numeric:tabular-nums;
+}
+.cal-ym:active{opacity:.6}
+.cal-ym .cal-caret{display:flex;color:var(--sub);transition:transform .2s}
+.cal-ym.open .cal-caret{transform:rotate(180deg)}
+.cal-years{display:flex;flex-wrap:wrap;gap:8px;padding:0 16px 8px}
+.cal-years[hidden]{display:none}
+.cal-years button{
+  padding:6px 14px;border:0;border-radius:14px;background:var(--fill);
+  font-size:13px;color:var(--text);-webkit-tap-highlight-color:transparent;
+}
+.cal-years button:active{opacity:.7}
+.cal-years button.on{background:var(--green);color:#fff;font-weight:500}
+.cal-week{
+  display:grid;grid-template-columns:repeat(7,1fr);padding:2px 12px 4px;
+  font-size:11.5px;color:var(--sub);text-align:center;
+}
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;padding:0 12px 2px}
+.cal-cell{
+  position:relative;height:40px;border:0;background:none;border-radius:10px;
+  display:flex;align-items:center;justify-content:center;
+  font-size:15px;color:var(--text);font-variant-numeric:tabular-nums;
+  -webkit-tap-highlight-color:transparent;
+}
+.cal-cell:active{background:var(--fill)}
+.cal-cell.void{visibility:hidden}
+/* 没记录（或还没到）的日子退到背景里：点进去只有一句"这一天没有日记"，是纯噪音 */
+.cal-cell.off{color:var(--sub);opacity:.3;pointer-events:none}
+.cal-cell.has::after{
+  content:"";position:absolute;left:50%;bottom:6px;margin-left:-2px;
+  width:4px;height:4px;border-radius:2px;background:var(--green);
+}
+.cal-cell.today{box-shadow:inset 0 0 0 1px var(--line)}
+.cal-cell.on{background:var(--green);color:#fff;font-weight:600}
+.cal-cell.on::after{display:none}   /* 选中那天本身已说明有记录，再挂个白点像多了个句号 */
+.cal-foot{display:flex;gap:10px;padding:10px 14px 14px;border-top:.5px solid var(--line)}
+.cal-foot button{
+  flex:1;height:42px;border:0;border-radius:11px;background:var(--fill);
+  font-size:14.5px;color:var(--text);-webkit-tap-highlight-color:transparent;
+}
+.cal-foot button:active{opacity:.7}
+.cal-foot button.primary{color:var(--green);font-weight:500}
+.cal-foot button[disabled]{opacity:.4;pointer-events:none}
 .post{
   display:flex;gap:10px;padding:14px;background:var(--card);
   border-bottom:.5px solid var(--line);position:relative;
@@ -642,6 +706,59 @@ input,textarea{font-family:inherit}
 .lock-foot{margin-top:26px;display:flex;gap:26px}
 .lock-foot button{font-size:13.5px;color:rgba(255,255,255,.62);padding:8px}
 .lock-foot button:active{opacity:.6}
+/*
+ * 锁屏进入：不是整块"啪"地出现，而是按阅读顺序一层层落下来。
+ *   图标 → 标题 → 副标题 → 密码点 → 数字键盘逐格 → 底部按钮
+ * 全部只用 transform + opacity，交合成层；总时长 ≈ 0.55s，比封面那 1.8s 短，
+ * 免得输密码的人等着看动画。
+ * 元素从 display:none 变 flex 时 CSS 动画会自动从头播，所以每次上锁都能重新演一遍，
+ * 不需要 JS 去加 class（重复加 class 反而要靠强制回流才能重播）。
+ *
+ * ★ 底色**不做**淡入。日记是私密的，锁屏淡入的那 0.2 秒里，
+ *   底下的首页（标题、最近记录）会从半透明后面透出来给旁人看到 ——
+ *   这层必须第一帧就是实心的，动的只能是上面的内容。
+ */
+#screen-lock.show .lock-icon{animation:lockRise .5s cubic-bezier(.22,.9,.24,1) both}
+#screen-lock.show .lock-title{animation:lockRise .5s cubic-bezier(.22,.9,.24,1) .05s both}
+#screen-lock.show .lock-sub{animation:lockRise .5s cubic-bezier(.22,.9,.24,1) .09s both}
+#screen-lock.show .lock-dots{animation:lockRise .5s cubic-bezier(.22,.9,.24,1) .13s both}
+@keyframes lockRise{
+  from{opacity:0;transform:translateY(14px) scale(.96)}
+  to{opacity:1;transform:none}
+}
+#screen-lock.show .keypad>*{animation:lockKey .46s cubic-bezier(.22,.9,.24,1) both}
+@keyframes lockKey{
+  from{opacity:0;transform:translateY(10px)}
+  to{opacity:1;transform:none}
+}
+/* 键盘按格子排延迟：一行比一行晚，像手指从上往下扫过去 */
+#screen-lock.show .keypad>*:nth-child(1){animation-delay:.17s}
+#screen-lock.show .keypad>*:nth-child(2){animation-delay:.19s}
+#screen-lock.show .keypad>*:nth-child(3){animation-delay:.21s}
+#screen-lock.show .keypad>*:nth-child(4){animation-delay:.23s}
+#screen-lock.show .keypad>*:nth-child(5){animation-delay:.25s}
+#screen-lock.show .keypad>*:nth-child(6){animation-delay:.27s}
+#screen-lock.show .keypad>*:nth-child(7){animation-delay:.29s}
+#screen-lock.show .keypad>*:nth-child(8){animation-delay:.31s}
+#screen-lock.show .keypad>*:nth-child(9){animation-delay:.33s}
+#screen-lock.show .keypad>*:nth-child(10){animation-delay:.35s}
+#screen-lock.show .keypad>*:nth-child(11){animation-delay:.37s}
+#screen-lock.show .keypad>*:nth-child(12){animation-delay:.39s}
+#screen-lock.show .lock-foot{animation:lockRise .5s cubic-bezier(.22,.9,.24,1) .34s both}
+/*
+ * 解锁成功：内容轻轻放大淡出、底色一起褪掉，人感觉是"推开门进去了"，
+ * 而不是锁屏被谁一把抽走。hideLock 会延后 200ms 执行（unlockOut）。 */
+#screen-lock.unlocking{animation:lockVeilOut .2s ease-in both}
+#screen-lock.unlocking .lock-inner{animation:lockOut .22s ease-in both}
+@keyframes lockVeilOut{to{opacity:0}}
+@keyframes lockOut{to{opacity:0;transform:scale(1.06)}}
+/* 系统开了"减弱动态效果"：都别动，直接出现/消失 */
+@media (prefers-reduced-motion: reduce){
+  #screen-lock.show .lock-icon,#screen-lock.show .lock-title,
+  #screen-lock.show .lock-sub,#screen-lock.show .lock-dots,
+  #screen-lock.show .keypad>*,#screen-lock.show .lock-foot,
+  #screen-lock.unlocking,#screen-lock.unlocking .lock-inner{animation:none}
+}
 
 /* ---------------- 设置页 ---------------- */
 .set-group{margin-top:10px;background:var(--card)}
@@ -689,10 +806,16 @@ input,textarea{font-family:inherit}
 /* ============================================================
    封面页：品牌入口（标题 / 进入按钮 / 简洁背景）
    ============================================================ */
+/* 背景零层：默认渐变。
+   设置里那一行写的是「默认渐变」，所以这里必须是**看得出方向**的渐变，
+   不能再给一个纯色 —— 纯色在深色屏上就是一整块平的墨蓝，看着像渐变丢了。
+   走向和首页封面一致（150deg 左上 → 右下），色阶压深，避免抢标题。 */
 #screen-cover{
   z-index:140;position:absolute;inset:0;display:none;overflow:hidden;
   align-items:center;justify-content:center;
-  background:#141C24;color:#F2F5F8;
+  background:#141C24;
+  background-image:linear-gradient(152deg,#080D12 0%,#16242F 32%,#243A47 58%,#35505D 78%,#1A2A33 100%);
+  color:#F2F5F8;
   transition:opacity .55s ease,transform .55s ease;
 }
 #screen-cover.show{display:flex}
@@ -712,7 +835,69 @@ input,textarea{font-family:inherit}
 }
 /* 启动封面自定义背景图（独立存一张，不与首页封面联动） */
 #coverBg{
-  position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:0;display:none;
+  position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:1;display:none;
+}
+/*
+ * 背景图默认「完整显示」：object-fit:contain，整张图都在屏幕里，不裁掉别人的构图。
+ * 上下（或左右）空出来的地方不铺纯色块 —— 用同一张图放大、模糊、压暗垫在底下，
+ * 看起来像 iOS 锁屏那种"照片浮在一层雾气上"，比两条黑边干净得多。
+ */
+#screen-cover.has-bg #coverBg{object-fit:contain}
+#screen-cover.fit-cover #coverBg{object-fit:cover}
+.cover-blur{
+  position:absolute;inset:-8%;z-index:0;display:none;pointer-events:none;
+  background-position:center;background-size:cover;background-repeat:no-repeat;
+  filter:blur(26px) brightness(.55) saturate(1.15);
+  transform:scale(1.1);
+}
+#screen-cover.has-bg .cover-blur{display:block}
+/* 选了「铺满裁切」：图自己就盖满整屏了，糊底层没有意义，还多一次绘制 */
+#screen-cover.fit-cover .cover-blur{display:none}
+/*
+ * 有背景图时，文字会直接压在照片上：不管照片多亮，上下都要有一层压暗，
+ * 否则白色的「我的日记」和底部说明会糊在浅色画面里（这正是看着像 bug 的那类问题）。
+ * 只加在 has-bg 上，默认渐变本来就很暗，不需要再多一层。
+ */
+.cover-scrim{
+  position:absolute;inset:0;z-index:2;display:none;pointer-events:none;
+  background:linear-gradient(180deg,
+    rgba(8,12,16,.62) 0%,rgba(8,12,16,.4) 16%,rgba(8,12,16,.32) 50%,
+    rgba(8,12,16,.38) 74%,rgba(8,12,16,.62) 92%,rgba(8,12,16,.7) 100%);
+}
+#screen-cover.has-bg .cover-scrim{display:block}
+/* 连标题都关了：不需要为文字让路，只留一层很淡的压暗维持统一调性 */
+#screen-cover.has-bg.no-title .cover-scrim{
+  background:linear-gradient(180deg,rgba(8,12,16,.3) 0%,rgba(8,12,16,.18) 50%,rgba(8,12,16,.34) 100%);
+}
+/* 关掉遮罩的人要的是干净原图，这层也一起收掉 */
+#screen-cover.no-overlay .cover-scrim{display:none}
+/*
+ * 背景零点五层：会流动的极光。
+ * 封面只站 1.8 秒，所以动得不快就等于没动 —— 这里给 6.5s 一个来回、±11% 位移 + 缩放呼吸 + 2° 微旋，
+ * 1.8 秒里能走掉大约 1/3 个来回，肉眼能看见颜色在挪。
+ * 只用 transform / opacity，交给合成层，不逐帧重绘渐变（渐变 + blur 在低端机上会掉帧）。
+ * inset 故意放到 -40%：位移 + 旋转时边缘不会露出底色。
+ */
+.cover-aura{
+  position:absolute;inset:-40%;z-index:0;pointer-events:none;
+  background:
+    radial-gradient(44% 32% at 22% 24%,rgba(86,164,214,.62),transparent 70%),
+    radial-gradient(40% 30% at 78% 56%,rgba(32,176,158,.52),transparent 72%),
+    radial-gradient(46% 30% at 42% 92%,rgba(7,193,96,.36),transparent 70%),
+    radial-gradient(34% 26% at 64% 16%,rgba(122,98,204,.22),transparent 74%);
+  animation:coverAura 6.5s ease-in-out infinite alternate;
+  will-change:transform,opacity;
+}
+@keyframes coverAura{
+  from{transform:translate3d(-11%,-8%,0) scale(1.02) rotate(-2deg);opacity:.8}
+  to{transform:translate3d(11%,9%,0) scale(1.18) rotate(2deg);opacity:1}
+}
+/* 用户放了自定义背景图：极光让位，别糊在自己的照片上 */
+#screen-cover.has-bg .cover-aura{display:none}
+/* 关了"遮罩渐变"的人想要干净的背景，极光也一起收掉 */
+#screen-cover.no-overlay .cover-aura{display:none}
+@media (prefers-reduced-motion: reduce){
+  .cover-aura{animation:none}
 }
 /* 用户选择关闭遮罩：去掉背景二层光晕（::after） */
 #screen-cover.no-overlay::after{display:none}
@@ -1378,7 +1563,10 @@ input,textarea{font-family:inherit}
 
   <!-- ============ 1. 封面页：品牌入口 ============ -->
   <section class="screen" id="screen-cover">
+    <div class="cover-blur" id="coverBlur" aria-hidden="true"></div>
+    <div class="cover-aura" aria-hidden="true"></div>
     <img id="coverBg" alt="" draggable="false">
+    <div class="cover-scrim" aria-hidden="true"></div>
     <div class="cover-inner">
       <div class="cover-mark">
         <svg width="27" height="27" viewBox="0 0 24 24" fill="none" stroke="#F2F5F8" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
@@ -1665,6 +1853,11 @@ input,textarea{font-family:inherit}
             <span class="set-value" id="coverBgValue">默认渐变</span>
             <svg class="set-arrow" width="9" height="15" viewBox="0 0 9 15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M1.5 1.5 7 7.5l-5.5 6"/></svg>
           </button>
+          <button class="set-row" id="setCoverFit" style="display:none">
+            <span class="set-label">背景图显示</span>
+            <span class="set-value" id="coverFitValue">完整显示</span>
+            <svg class="set-arrow" width="9" height="15" viewBox="0 0 9 15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M1.5 1.5 7 7.5l-5.5 6"/></svg>
+          </button>
           <button class="set-row" id="setCoverOverlay">
             <span class="set-label">保留封面遮罩</span>
             <span class="switch" id="switchCoverOverlay"><i></i></span>
@@ -1903,6 +2096,34 @@ input,textarea{font-family:inherit}
         <div class="dp-band"></div>
         <div class="dp-fade t"></div>
         <div class="dp-fade b"></div>
+      </div>
+    </div>
+    <!-- 日期筛选：整月日历（有记录的日子带点，点某天筛到那天） -->
+    <div class="cal-sheet" id="calSheet" style="display:none">
+      <div class="dp-head">
+        <button class="dp-cancel" id="calCancel">取消</button>
+        <span class="dp-title">按日期筛选</span>
+      </div>
+      <div class="cal-nav">
+        <button class="cal-step" id="calPrev" aria-label="更早的月份">
+          <svg width="9" height="15" viewBox="0 0 9 15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 1.2L1.7 7.5l5.8 6.3"/></svg>
+        </button>
+        <button class="cal-ym" id="calYm">
+          <span id="calYmText">2026年12月</span>
+          <span class="cal-caret">
+            <svg width="10" height="6" viewBox="0 0 10 6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M1 1l4 4 4-4"/></svg>
+          </span>
+        </button>
+        <button class="cal-step" id="calNext" aria-label="更晚的月份">
+          <svg width="9" height="15" viewBox="0 0 9 15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 1.2L7.3 7.5 1.5 13.8"/></svg>
+        </button>
+      </div>
+      <div class="cal-years" id="calYears" hidden></div>
+      <div class="cal-week"><span>日</span><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span></div>
+      <div class="cal-grid" id="calGrid"></div>
+      <div class="cal-foot">
+        <button id="calAll">全部</button>
+        <button class="primary" id="calMonth">只看这个月</button>
       </div>
     </div>
   </div>
@@ -3016,6 +3237,7 @@ var DEFAULT_META = {
   theme: 'light',
   showCover: true,
   coverBgId: '',       // 启动封面背景图（独立于首页封面），存图仓库 id；空 = 用默认渐变
+  coverBgFit: 'contain', // 背景图显示方式：contain 完整显示（默认）/ cover 铺满裁切
   coverHideOverlay: false,  // 关闭封面原有遮罩渐变层
   coverHideTitle: false,    // 隐藏封面标题/副标题/统计等文本层
   mapProvider: 'amap',       // 地名反查服务商：amap / qq / baidu
@@ -3416,8 +3638,9 @@ var State = {
    */
   tabVia: 'tab',
   editingId: null,
-  draftImages: [],      // [{id, blob, w, h, url}]
-  draftAudios: [],      // [{id, blob, mime, duration(ms), size}]
+  composerBase: null,   // 打开发布页那一刻的指纹，编辑模式下用它判断"到底改没改"
+  draftImages: [],      // [{id, blob, w, h, url, isNew}]  isNew = 本次新加、还没进库
+  draftAudios: [],      // [{id, blob, mime, duration(ms), size, isNew}]
   draftLocation: '',    // 本篇日记的位置文字（可定位反查或手填）
   draftMood: 0,         // 本篇的心情档位 1~5，0 = 没选
   textOnly: false,      // 本次发布只写文字（长按时间线相机进来的），不显示配图入口
@@ -3517,6 +3740,9 @@ function renderProfile() {
   $('#switchCoverOverlay').classList.toggle('on', m.coverHideOverlay !== true);
   $('#switchCoverTitle').classList.toggle('on', m.coverHideTitle !== true);
   $('#coverBgValue').textContent = m.coverBgId ? '已自定义' : '默认渐变';
+  // 「背景图显示」这行只在真的设了图之后才有意义：没图就别摆一个不起作用的选择
+  $('#setCoverFit').style.display = m.coverBgId ? '' : 'none';
+  $('#coverFitValue').textContent = m.coverBgFit === 'cover' ? '铺满裁切' : '完整显示';
   var provName = (GeoLoc.PROVIDERS.filter(function (p) { return p.id === m.mapProvider; })[0] || {}).name || '高德地图';
   $('#mapProviderValue').textContent = m.mapKey ? (provName + ' · 已填写') : '未填写（用兜底接口）';
   // 开关旁边补一句大白话：一眼知道"现在到底是谁在管着打开的动作"。
@@ -3665,123 +3891,175 @@ function filterLabel(f) {
          (f.m != null && f.d != null ? f.d + '日' : '');
 }
 
-/** 把每行当前选中的 chip 在其横向行内滚动到居中（微信式：选中项不被挤到边缘） */
-function centerActiveChip(host) {
-  host.querySelectorAll('.tb-row').forEach(function (row) {
-    var on = row.querySelector('.tb-chip.on');
-    if (!on) return;
-    var r = on.getBoundingClientRect(), rr = row.getBoundingClientRect();
-    if (!rr.width) return;
-    var delta = (r.left + r.width / 2) - (rr.left + rr.width / 2);
-    row.scrollLeft = delta;
-  });
-}
+
 
 /**
- * 渲染一条筛选条：年 → 月 → 日，逐级下钻。
- * 每一级只在**确实有分支**时才出现 —— 只有一年的不摆年份行、
- * 某年只有一个月的不摆月份行（直接给这一月的日期），免得出现一整行等价 chip。
+ * 渲染筛选入口：只留一行，不再横向铺 chip。
+ *   未筛选 → [🗓 全部 ▾]
+ *   已筛选 → [🗓 2026年9月20日 ▾] [✕]
+ * 「有记录的日子不足两天」时整条不出现 —— 没有可筛的分支，点了也是原样。
  *
  * @param {Element} host 容器
  * @param {{order:number[],years:Object}} idx
  * @param {{y:?number,m:?number,d:?number}} f 当前筛选
- * @param {string} unit 计数单位（篇 / 张）
+ * @param {string} unit 计数单位（篇 / 张），年月列表里标数量用
  */
 function renderTimebar(host, idx, f, unit) {
   if (!host) return;
-  var ay = activeYear(idx, f);
-  var months = ay == null ? []
-    : Object.keys(idx.years[ay] || {}).map(Number).sort(function (a, b) { return a - b; });
-  var am = activeMonth(idx, f);
-  var days = am == null ? []
-    : Object.keys((idx.years[ay] && idx.years[ay][am] && idx.years[ay][am].days) || {})
-        .map(Number).sort(function (a, b) { return a - b; });
+  // 打开月历时要知道筛的是哪一套索引、往哪个页面回写 —— 挂在容器上，随每次重绘更新
+  host.__cal = { idx: idx, f: f, unit: unit };
+  if (timeDayCount(idx) < 2) { host.innerHTML = ''; host.hidden = true; return; }
 
-  var html = '';
-
-  // 年份行：跨 ≥2 个年份才有分支（只有一年时「全部」就是那一年）
-  if (idx.order.length >= 2) {
-    html += '<div class="tb-row">' +
-      '<button class="tb-chip' + (f.y == null ? ' on' : '') + '" data-tb="y" data-v="">全部</button>' +
-      idx.order.map(function (y) {
-        var n = 0;
-        Object.keys(idx.years[y]).forEach(function (m) { n += idx.years[y][m].total; });
-        return '<button class="tb-chip' + (f.y === y ? ' on' : '') + '" data-tb="y" data-v="' + y + '">' +
-          y + '年 · ' + n + unit + '</button>';
-      }).join('') + '</div>';
-  }
-
-  // 月份行：活动年份有 ≥2 个月份才有分支（只有一个月时直接给日期行）
-  if (months.length >= 2) {
-    html += '<div class="tb-row">' +
-      '<button class="tb-chip' + (f.m == null ? ' on' : '') + '" data-tb="m" data-v="">全年</button>' +
-      months.map(function (m) {
-        return '<button class="tb-chip' + (f.m === m ? ' on' : '') + '" data-tb="m" data-v="' + m + '">' +
-          m + '月 · ' + idx.years[ay][m].total + unit + '</button>';
-      }).join('') + '</div>';
-  }
-
-  // 日期行：活动月份有 ≥2 个日期才有分支；「全月」= 这一层不限
-  if (days.length >= 2) {
-    html += '<div class="tb-row">' +
-      '<button class="tb-chip' + (f.d == null ? ' on' : '') + '" data-tb="d" data-v="">全月</button>' +
-      days.map(function (d) {
-        return '<button class="tb-chip' + (f.d === d ? ' on' : '') + '" data-tb="d" data-v="' + d + '">' +
-          d + '日 · ' + idx.years[ay][am].days[d] + unit + '</button>';
-      }).join('') + '</div>';
-  }
-
-  // 一层都没有 = 所有记录都在同一天，没有可筛的分支 —— 整条不出现，别占地方
-  if (!html) { host.innerHTML = ''; host.hidden = true; return; }
+  var label = filterLabel(f);
+  host.innerHTML =
+    '<div class="tbar">' +
+      '<button class="tbar-main" type="button" data-cal-open aria-label="按日期筛选">' +
+        '<svg class="tbar-ico" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">' +
+          '<rect x="1.6" y="2.9" width="12.8" height="11.4" rx="2.2"/><path d="M1.6 6.3h12.8M5.1 1.5v2.8M10.9 1.5v2.8"/>' +
+        '</svg>' +
+        '<span class="tbar-label' + (label ? ' on' : '') + '">' + (label || '全部') + '</span>' +
+        '<svg class="tbar-chev" width="10" height="6" viewBox="0 0 10 6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M1 1l4 4 4-4"/></svg>' +
+      '</button>' +
+      (label
+        ? '<button class="tbar-x" type="button" data-cal-clear aria-label="清除筛选">' +
+            '<svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M1.2 1.2l7.6 7.6M8.8 1.2L1.2 8.8"/></svg>' +
+          '</button>'
+        : '') +
+    '</div>';
   host.hidden = false;
-  host.innerHTML = html;
-  centerActiveChip(host);
 }
 
-/** chip 的点击委托：data-tb 说明点的是年/月/日，data-v 是值（空串 = 不限） */
+/* ---------------- 月历弹层 ----------------
+ * 点入口开一层整月日历（复用全局 #mask 的下推弹层动作）。
+ * · 有记录的日子打一个绿点，点它直接筛到那天；
+ * · 没记录 / 还没到的日子置灰不可点 —— 点进去只有一片空，是噪音；
+ * · 左右箭头在「有记录的月份」之间跳，不会滑到连续几个空月里；
+ * · 底部「全部 / 只看这个月」是两条一键出口，选了已是当前状态的按钮就置灰。
+ * 结果统一回传一个完整的 {y,m,d}，不再靠"逐级下钻 + 隐含层级"推条件 ——
+ * 早先那套在"只有一年数据"时容易留下一个界面上无从取消的年份条件。
+ */
+var CAL = { y: 0, m: 0, ctx: null, onPick: null, yearOpen: false };
+
+/** 所有「有记录的年月」，新 → 旧 */
+function calMonths(idx) {
+  var out = [];
+  idx.order.forEach(function (y) {
+    Object.keys(idx.years[y]).forEach(function (m) { out.push({ y: y, m: Number(m) }); });
+  });
+  out.sort(function (a, b) { return (b.y - a.y) || (b.m - a.m); });
+  return out;
+}
+
+function calFindPos(months, y, m) {
+  for (var i = 0; i < months.length; i++) if (months[i].y === y && months[i].m === m) return i;
+  return -1;
+}
+
+/** 在有记录的月份之间前后跳（delta=+1 更早 / -1 更晚），不会停到空月份上 */
+function calJump(delta) {
+  if (!CAL.ctx) return;
+  var months = calMonths(CAL.ctx.idx);
+  var pos = calFindPos(months, CAL.y, CAL.m);
+  var t = pos < 0 ? null : months[pos + delta];
+  if (!t) return;
+  CAL.y = t.y; CAL.m = t.m;
+  paintCalendar();
+}
+
+function openCalendar(ctx, onPick) {
+  var months = calMonths(ctx.idx);
+  var cur = null;
+  if (ctx.f && ctx.f.y != null && ctx.f.m != null) cur = { y: ctx.f.y, m: ctx.f.m };
+  if (!cur && months.length) cur = months[0];          // 默认落在最近写过的那个月
+  if (!cur) { var n = new Date(); cur = { y: n.getFullYear(), m: n.getMonth() + 1 }; }
+  CAL.y = cur.y; CAL.m = cur.m; CAL.ctx = ctx; CAL.onPick = onPick; CAL.yearOpen = false;
+  paintCalendar();
+  $('#actionSheet').style.display = 'none';
+  $('#dialog').style.display = 'none';
+  $('#billDateSheet').style.display = 'none';
+  $('#calSheet').style.display = '';
+  requestAnimationFrame(function () { $('#mask').classList.add('show'); });
+}
+
+function paintCalendar() {
+  var idx = CAL.ctx.idx, f = CAL.ctx.f || {};
+  var y = CAL.y, m = CAL.m;
+  $('#calYmText').textContent = y + '年' + m + '月';
+
+  var months = calMonths(idx);
+  var pos = calFindPos(months, y, m);
+  // months 是新 → 旧：pos-1 更晚，pos+1 更早
+  $('#calPrev').disabled = !(pos >= 0 && pos + 1 < months.length);
+  $('#calNext').disabled = !(pos > 0);
+
+  // 年份列表：跨 ≥2 年才有分支；只有一年时连箭头都不摆（点了也是同一年）
+  var yl = $('#calYears');
+  if (idx.order.length >= 2) {
+    yl.hidden = !CAL.yearOpen;
+    yl.innerHTML = idx.order.map(function (yy) {
+      var n = 0;
+      Object.keys(idx.years[yy]).forEach(function (mm) { n += idx.years[yy][mm].total; });
+      return '<button type="button" data-cal-year="' + yy + '"' +
+        (yy === y ? ' class="on"' : '') + '>' + yy + '年 · ' + n + CAL.ctx.unit + '</button>';
+    }).join('');
+  } else {
+    yl.hidden = true;
+    yl.innerHTML = '';
+    CAL.yearOpen = false;
+  }
+  $('#calYm').classList.toggle('open', !yl.hidden);
+
+  // 网格：日 → 六，前面用空格子补足当月 1 号是周几
+  var bucket = (idx.years[y] || {})[m] || null;
+  var lead = new Date(y, m - 1, 1).getDay();
+  var dayTotal = new Date(y, m, 0).getDate();
+  var now = new Date();
+  var isThisMonth = (y === now.getFullYear() && m === now.getMonth() + 1);
+  var html = '';
+  for (var i = 0; i < lead; i++) html += '<span class="cal-cell void"></span>';
+  for (var d = 1; d <= dayTotal; d++) {
+    var n = (bucket && bucket.days[d]) || 0;
+    var future = (y > now.getFullYear()) ||
+                 (y === now.getFullYear() && (m > now.getMonth() + 1 || (m === now.getMonth() + 1 && d > now.getDate())));
+    var cls = 'cal-cell' + ((n && !future) ? ' has' : ' off');
+    if (isThisMonth && d === now.getDate()) cls += ' today';
+    if (f.y === y && f.m === m && f.d === d) cls += ' on';
+    html += '<button type="button" class="' + cls + '" data-cal-day="' + d + '"' +
+      ((n && !future) ? '' : ' disabled') + '>' + d + '</button>';
+  }
+  $('#calGrid').innerHTML = html;
+
+  // 已经是这个状态就置灰：省掉一次"点了没反应"的困惑
+  $('#calMonth').disabled = (f.y === y && f.m === m && f.d == null);
+  $('#calAll').disabled = (f.y == null && f.m == null && f.d == null);
+}
+
+/** 选完统一从这儿走：先收弹层，再把完整条件交给调用方重绘 */
+function calPick(pick) {
+  var cb = CAL.onPick;
+  closeMask();
+  if (cb) cb(pick);
+}
+
+
+
+
+/**
+ * 筛选入口的点击：点主体开月历，点叉号直接回到「全部」。
+ * 回传的一律是完整条件 {y,m,d}，由调用方整套替换（不再逐级拼条件）。
+ */
 function bindTimebar(host, onPick) {
   if (!host) return;
   host.addEventListener('click', function (ev) {
-    var b = ev.target && ev.target.closest ? ev.target.closest('[data-tb]') : null;
-    if (!b) return;
-    var raw = b.getAttribute('data-v');
-    onPick(b.getAttribute('data-tb'), raw === '' ? null : Number(raw));
+    if (!host.__cal) return;
+    if (ev.target.closest('[data-cal-clear]')) { onPick({ y: null, m: null, d: null }); return; }
+    if (!ev.target.closest('[data-cal-open]')) return;
+    openCalendar(host.__cal, onPick);
   });
 }
 
 /**
- * 统一的点击处理。
- * · 换年：月份、日期都回到"不限"（新的一年的月份/日期跟上一年无关）。
- * · 选月：清掉日期，并把年份补齐（月份行也可能来自"只有一个年份"的情况）。
- * · 选日：日期行可能来自"隐含月份"（该年只有一个月），这时要把月份补齐，
- *   否则 {y,m:null,d:20} 会匹配到全年任何一个 20 号。
- *   点「全月」则逐级回退到最近一层还存在的选择：没有月份行就回到"全年"，
- *   没有年份行就连年份一起清掉 —— 免得留下一个看不见的筛选条件。
- */
-function applyTimePick(f, idx, kind, v) {
-  if (kind === 'y') { f.y = v; f.m = null; f.d = null; return; }
-  if (kind === 'm') {
-    f.m = v; f.d = null;
-    // 点「全年」= 这一年不再限月份。只有一年数据时年份行压根不渲染，
-    // 这个年份就是个"界面上无从取消"的条件，顺手一起清掉（v2.13 的真 bug）。
-    // 点具体月份时仍按老规矩补齐年份 —— 那样标签才能写"2026年9月"，与 chip 一致。
-    f.y = (v == null && idx.order.length < 2) ? null : activeYear(idx, f);
-    return;
-  }
-  var am = activeMonth(idx, f);
-  f.d = v;
-  if (v != null) {
-    if (am != null) { f.m = am; f.y = activeYear(idx, f); }
-    return;
-  }
-  var ay = activeYear(idx, f);
-  var monthCount = ay == null ? 0 : Object.keys(idx.years[ay] || {}).length;
-  if (monthCount < 2) f.m = null;
-  if (idx.order.length < 2) f.y = null;
-}
-
-/**
- * 筛选条件的指纹，用来判断"点了但其实没变"（重复点同一个 chip）。
+ * 筛选条件的指纹，用来判断"点了但其实没变"（重复点同一个日期）。
  * 变了才值得重绘 —— 没变还整页重排一次，就是白白卡一下。
  */
 function timeKey(f) {
@@ -4349,12 +4627,24 @@ var coverTimer = null, coverEntered = false;
 /** 启动封面背景：独立存一张图（id 不同于首页封面 'cover'），无图则隐藏图层 */
 function renderCoverBg() {
   var img = $('#coverBg');
+  var blur = $('#coverBlur');
   var id = Meta.data.coverBgId;
-  if (!id) { img.style.display = 'none'; img.removeAttribute('src'); return; }
+  var el = $('#screen-cover');
+  var fit = Meta.data.coverBgFit === 'cover' ? 'cover' : 'contain';   // 默认完整显示
+  if (el) {
+    el.classList.toggle('has-bg', !!id);        // 有自定义图就别再叠极光
+    el.classList.toggle('fit-cover', fit === 'cover');
+  }
+  if (!id) {
+    img.style.display = 'none'; img.removeAttribute('src');
+    if (blur) blur.style.backgroundImage = '';
+    return;
+  }
   imageURL(id).then(function (url) {
     if (!url) { img.style.display = 'none'; return; }
     img.src = url;
     img.style.display = 'block';
+    if (blur) blur.style.backgroundImage = 'url("' + url + '")';   // 底下那层糊底
   });
 }
 function showCover() {
@@ -6020,7 +6310,7 @@ function openSheet(items) {
  * 导出路径先按平台给静态兜底，原生端再用 Filesystem.getUri() 取真实目录校正。
  */
 /* 网页兜底版本：原生包以 App.getInfo() 读到的 versionName 为准，这里只是读不到插件时的退路 */
-var APP_FALLBACK_VERSION = '2.15.0';
+var APP_FALLBACK_VERSION = '2.16.0';
 /* 构建日期：打包当天由打包脚本固化进此常量，不是打开「关于」弹窗当天 */
 var APP_BUILD_DATE = '2026-12-16';
 
@@ -6397,6 +6687,7 @@ function closeMask() {
     $('#actionSheet').style.display = 'none';
     $('#dialog').style.display = 'none';
     $('#billDateSheet').style.display = 'none';
+    $('#calSheet').style.display = 'none';
   }, 240);
 }
 
@@ -6534,11 +6825,16 @@ function moodStatCard(list) {
    草稿自动保存  Draft
    发布页写的东西随手存一份：切出去接个电话、被系统回收、手滑点了返回，
    回来还能接着写。
-   · **只存"新写"的草稿**。编辑已有日记不走这套 —— 那属于"改原文"，
-     半途存下来、过几天再回来接着改，等于把没想好的改动当成原文存回去。
+   · **新写和"改原文"都存**。编辑模式的草稿带 `editingId`，只有再打开同一篇
+     才会回填 —— 它始终躺在草稿位里，原文一个字节都没动，直到用户按保存。
+     这样"改到一半被杀进程"不会白改，也不会把没想好的改动偷偷写回原文。
    · 文字 / 位置 / 心情进 localStorage（很小、同步读得快）；
      图片和语音是二进制，进 IDB，挂在伪 entryId '__draft__' 下，id 记在草稿里。
      这样不用给数据库加仓库（不必升 DB_VER），也复用现有的取图/取音逻辑。
+   · ⚠️ 边界：编辑模式下草稿里还挂着一部分是**原文自己的图 / 语音**，它们的
+     entryId 是那篇日记。所以「落盘」只 put 标了 isNew 的条目（原文的在库里，
+     再 put 一次会把 entryId 改成 __draft__，等于把原文的资源抢走），
+     「丢弃」也只删 entryId 确实是 __draft__ 的 blob（否则等于把原文的图删了）。
    · 草稿是"尽力而为"：存不下（配额满、隐私模式）就静默放弃，
      绝不能因为存草稿失败而打断正在写的人。
    ========================================================================== */
@@ -6559,42 +6855,93 @@ var Draft = (function () {
   function clearStorage() {
     try { localStorage.removeItem(DRAFT_KEY); } catch (e) {}
   }
-  /** 顶部那条小字：有草稿才出现 */
+  /**
+   * 丢弃一个 blob —— 但只在它确实归草稿所有（entryId = __draft__）时才删。
+   * 编辑模式下草稿里混着原文的图/语音，那些 blob 属于日记条目，删了就是把原文毁了。
+   */
+  function releaseIfDraftOwned(id, kind) {
+    var get = (kind === 'audio') ? Store.getAudio : Store.getImage;
+    var del = (kind === 'audio') ? Store.deleteAudio : Store.deleteImage;
+    try {
+      Promise.resolve(get.call(Store, id)).then(function (rec) {
+        if (rec && rec.entryId === DRAFT_OWNER) del.call(Store, id);
+      }).catch(function () {});
+    } catch (e) {}
+  }
+  /** 顶部那条小字：有草稿才出现。编辑模式下措辞和按钮都不同（还原 ≠ 清空） */
   function paint(ts) {
     var bar = $('#draftBar');
     if (!bar) return;
     if (!ts) { bar.innerHTML = ''; bar.hidden = true; return; }
     var d = new Date(ts);
-    bar.innerHTML = '<i></i><b>草稿已自动保存</b><span>' +
+    var isEdit = !!State.editingId;
+    bar.innerHTML = '<i></i><b>' + (isEdit ? '修改已自动保存' : '草稿已自动保存') + '</b><span>' +
       pad2(d.getHours()) + ':' + pad2(d.getMinutes()) + '</span>' +
-      '<button type="button" data-draft-clear>清空</button>';
+      '<button type="button" data-draft-clear>' + (isEdit ? '还原' : '清空') + '</button>';
     bar.hidden = false;
   }
 
   function saveNow() {
     timer = null;
-    if (State.editingId) return Promise.resolve();   // 编辑原文不存草稿
     var text = $('#composerText') ? $('#composerText').value : '';
     var imgs = State.draftImages || [];
     var auds = State.draftAudios || [];
     var imageIds = imgs.map(function (it) { return it.id; });
     var audioIds = auds.map(function (a) { return a.id; });
+    // 编辑模式下"什么都没改"就别落草稿：否则只是打开发布页看一眼，也会留下一条
+    // 「修改已自动保存」，下次进来还被回填一遍，纯属噪音
+    if (State.editingId && State.composerBase && composerSig() === State.composerBase) {
+      clearStorage();
+      paint(0);
+      return Promise.resolve();
+    }
     var prev = readRaw() || {};
     // 这次被移出草稿的图 / 语音：顺手从库里删掉，否则会一直占着空间
+    // （只删草稿自己的那些，原文的 blob 不归草稿管，见 releaseIfDraftOwned）
     (prev.imageIds || []).forEach(function (id) {
-      if (imageIds.indexOf(id) < 0) Store.deleteImage(id);
+      if (imageIds.indexOf(id) < 0) releaseIfDraftOwned(id, 'image');
     });
     (prev.audioIds || []).forEach(function (id) {
-      if (audioIds.indexOf(id) < 0) Store.deleteAudio(id);
+      if (audioIds.indexOf(id) < 0) releaseIfDraftOwned(id, 'audio');
     });
 
+    /*
+     * ⚠️ 顺序要紧：记录**先同步写进 localStorage**，再慢慢把图片/语音的 blob 写进 IDB。
+     * 反过来做的话，pagehide 里那次同步落盘会挂在"等 blob 写完"上 ——
+     * 进程被系统一刀切掉时，连一个字的草稿都没留下，等于白改。
+     * 图片 id 在选图那一刻就已经生成，先写记录不会指向不存在的 blob；
+     * 万一 blob 后来真没写进去，load() 捞不到图就丢掉那张，文字照样在。
+     */
+    var rec = {
+      text: text,
+      imageIds: imageIds,
+      audioIds: audioIds,
+      location: (State.draftLocation || '').trim(),
+      mood: State.draftMood || 0,
+      editingId: State.editingId || null,   // 记住这份草稿属于"改哪一篇"
+      updatedAt: Date.now()
+    };
+    // 空草稿不落盘：删光文字后该彻底消失，而不是留一个"空草稿"在下次打开时被回填
+    if (meaningful(rec)) {
+      try { localStorage.setItem(DRAFT_KEY, JSON.stringify(rec)); } catch (e) {}
+      paint(rec.updatedAt);
+    } else {
+      clearStorage();
+      paint(0);
+    }
+
+    // 只落本次新加的：原文带来的图/语音已经在库里，再 put 会改掉它们的 entryId
+    var newImgs = imgs.filter(function (it) { return it.isNew; });
+    var newAuds = auds.filter(function (a) { return a.isNew; });
+    if (!newImgs.length && !newAuds.length) return Promise.resolve();
+
     return Promise.all(
-      imgs.map(function (it, idx) {
+      newImgs.map(function (it, idx) {
         return Store.putImage({
           id: it.id, entryId: DRAFT_OWNER, w: it.w, h: it.h,
           size: it.blob ? it.blob.size : 0, order: idx, blob: it.blob
         });
-      }).concat(auds.map(function (a, idx) {
+      }).concat(newAuds.map(function (a, idx) {
         return Store.putAudio({
           id: a.id, entryId: DRAFT_OWNER, order: idx,
           duration: a.duration, size: a.size || (a.blob ? a.blob.size : 0),
@@ -6602,29 +6949,15 @@ var Draft = (function () {
         });
       }))
     ).then(function () {
-      var rec = {
-        text: text,
-        imageIds: imageIds,
-        audioIds: audioIds,
-        location: (State.draftLocation || '').trim(),
-        mood: State.draftMood || 0,
-        updatedAt: Date.now()
-      };
-      // 空草稿不落盘：删光文字后该彻底消失，而不是留一个"空草稿"在下次打开时被回填
-      if (meaningful(rec)) {
-        try { localStorage.setItem(DRAFT_KEY, JSON.stringify(rec)); } catch (e) {}
-        paint(rec.updatedAt);
-      } else {
-        clearStorage();
-        paint(0);
-      }
+      // 落过盘之后它们就不算"新"了，下次别再写一遍
+      newImgs.forEach(function (it) { it.isNew = false; });
+      newAuds.forEach(function (a) { a.isNew = false; });
     }).catch(function (err) {
-      console.warn('草稿没存上', err);
+      console.warn('草稿里的图/语音没存上', err);
     });
   }
   /** 攒一下再存：边打字边写库没必要，停手 700ms 存一次就够 */
   function schedule() {
-    if (State.editingId) return;
     if (timer) clearTimeout(timer);
     timer = setTimeout(saveNow, 700);
   }
@@ -6656,6 +6989,7 @@ var Draft = (function () {
         text: rec.text || '',
         location: rec.location || '',
         mood: Number(rec.mood) || 0,
+        editingId: rec.editingId || null,
         updatedAt: rec.updatedAt || 0,
         images: res[0].filter(Boolean),
         audios: res[1].filter(Boolean)
@@ -6672,8 +7006,8 @@ var Draft = (function () {
     if (timer) { clearTimeout(timer); timer = null; }
     var rec = readRaw();
     if (rec && !opts.keepBlobs) {
-      (rec.imageIds || []).forEach(function (id) { Store.deleteImage(id); });
-      (rec.audioIds || []).forEach(function (id) { Store.deleteAudio(id); });
+      (rec.imageIds || []).forEach(function (id) { releaseIfDraftOwned(id, 'image'); });
+      (rec.audioIds || []).forEach(function (id) { releaseIfDraftOwned(id, 'audio'); });
     }
     clearStorage();
     paint(0);
@@ -6690,6 +7024,37 @@ var Draft = (function () {
  */
 function openComposer(entry, opts) {
   opts = opts || {};
+  /*
+   * 草稿位只有一个。如果它属于"另一次没写完的修改"，先问一句再开新的一页：
+   * 悄悄覆盖掉，就等于把别人的半篇稿子吃了 —— 而"内容突然消失"正是这次要修的病。
+   */
+  var pending = Draft.read();
+  var pendingOfOther = !!(pending && pending.editingId && (!entry || entry.id !== pending.editingId));
+  if (pendingOfOther && !opts.force) {
+    var otherId = pending.editingId;
+    var resumeOpts = { textOnly: opts.textOnly };
+    openDialog({
+      title: '还有一篇没改完',
+      text: '上次对一篇日记的修改还没保存，要先接着改那篇吗？',
+      buttons: [
+        {
+          label: '接着改那篇', style: 'primary', onClick: function () {
+            Store.getEntry(otherId).then(function (e) {
+              if (e) openComposer(e, { force: true });
+              else { Draft.clear(); openComposer(entry, { force: true, textOnly: opts.textOnly }); }
+            });
+          }
+        },
+        {
+          label: '不管了，写新的', onClick: function () {
+            Draft.clear();
+            openComposer(entry, { force: true, textOnly: opts.textOnly });
+          }
+        }
+      ]
+    });
+    return;
+  }
   State.editingId = entry ? entry.id : null;
   State.draftImages = [];
   State.draftLocation = entry ? (entry.location || '') : '';
@@ -6733,12 +7098,14 @@ function openComposer(entry, opts) {
   } else {
     State.draftAudios = [];
   }
-  // 新写日记时把上次没写完的草稿捞回来（编辑原文时绝不回填，理由见 Draft 模块的注释）
-  var draftJob = entry ? Promise.resolve(null) : Draft.load();
+  // 新写和编辑都要问一次草稿位：只有属于"这一篇/这次新写"的草稿才回填
+  var draftJob = Draft.load();
 
   Promise.all([job, audioJob, draftJob]).then(function (res) {
     var d = res[2];
-    if (d) {
+    // editingId 对不上（比如草稿是另一篇的）就不回填，宁可少回填也不能串篇
+    var match = !!d && (d.editingId || null) === (State.editingId || null);
+    if (match) {
       $('#composerText').value = d.text || '';
       State.draftLocation = d.location || '';
       State.draftMood = d.mood || 0;
@@ -6747,13 +7114,16 @@ function openComposer(entry, opts) {
       State.draftAudios = State.textOnly ? [] : d.audios;
       // 把"有一份草稿被我捡回来了"讲明白，否则用户会以为上次写的是幻觉
       Draft.paint(d.updatedAt || Date.now());
-      toast('接着上次没写完的继续');
+      toast(State.editingId ? '接着上次没改完的继续' : '接着上次没写完的继续');
     }
     autoGrow();
     updateCounter();
     renderComposerGrid();
     renderLocationRow();
     renderMoodRow();
+    // 记下"基线"：编辑模式下拿库里原文当基线，新写时基线就是空的。
+    // 和基线一致 = 真的没改过（只点开看一眼不算改动）
+    State.composerBase = entry ? entrySig(entry) : EMPTY_SIG;
     showScreen('#screen-composer');
     setTimeout(function () { if (!entry) $('#composerText').focus(); }, 320);
   });
@@ -6904,6 +7274,35 @@ function updatePublishState() {
   var hasText = $('#composerText').value.trim().length > 0;
   $('#btnPublish').disabled = !(hasText || State.draftImages.length > 0 || (State.draftAudios || []).length > 0);
 }
+/** 发布页"当前长相"的指纹：判断编辑模式下到底有没有真改过 */
+function composerSig() {
+  return JSON.stringify({
+    t: $('#composerText') ? $('#composerText').value : '',
+    i: (State.draftImages || []).map(function (x) { return x.id; }),
+    a: (State.draftAudios || []).map(function (x) { return x.id; }),
+    l: (State.draftLocation || '').trim(),
+    m: State.draftMood || 0
+  });
+}
+function composerChanged() {
+  return !State.composerBase || composerSig() !== State.composerBase;
+}
+/**
+ * 一篇日记"原文"的指纹。
+ * ⚠️ 基线必须按**库里的原文**算，不能按"打开这一刻屏幕上的样子"算：
+ *    后者已经把草稿回填进去了，于是"我什么都没动"会被当成"改了又改回原样"，
+ *    进而把刚回填的草稿判成多余的那份删掉 —— 用户再打开就真丢了。
+ */
+function entrySig(entry) {
+  return JSON.stringify({
+    t: (entry && entry.text) || '',
+    i: (entry && entry.images) || [],
+    a: (entry && entry.audios) || [],
+    l: ((entry && entry.location) || '').trim(),
+    m: Number(entry && entry.mood) || 0
+  });
+}
+var EMPTY_SIG = JSON.stringify({ t: '', i: [], a: [], l: '', m: 0 });
 function updateCounter() {
   var len = $('#composerText').value.length;
   var c = $('#composerCounter');
@@ -7016,6 +7415,7 @@ function publishCore(text, imgs, audios, location) {
       return Store.saveEntry(entry);
     }).then(function () {
       State.editingId = null;
+      State.composerBase = null;
       State.draftImages = [];
       State.draftAudios = [];
       State.draftLocation = '';
@@ -7771,6 +8171,21 @@ function hideLock() {
   // 免得下次打开锁屏时残留上一次的"关密码"意图
   State.lockCloseAfterVerify = false;
 }
+/**
+ * 解锁成功的那一下：先让它"推开门"（内容淡出放大、底色褪掉），再真正收起来。
+ * cb 里放原本紧跟在 hideLock() 后面的逻辑，顺序不变，只是晚了 200ms。
+ * 减弱动态效果时 0ms 立刻执行，不留一段空等。
+ */
+var LOCK_OUT_MS = 200;
+function unlockOut(cb) {
+  var el = $('#screen-lock');
+  if (reduceMotion()) { cb(); return; }
+  el.classList.add('unlocking');
+  setTimeout(function () {
+    el.classList.remove('unlocking');
+    cb();
+  }, LOCK_OUT_MS);
+}
 
 /* ---------------- 密码开关的落地动作 ---------------- */
 /**
@@ -7898,14 +8313,22 @@ function pinPress(k) {
           // 这次验证的真正意图（开 / 关 / 改）要在 hideLock 之前取出来 ——
           // hideLock 会重置 lockSource，晚了就读不到了
           var intent = State.lockSource;
-          hideLock();
-          State.hiddenAt = 0;
-          // 该干嘛完全由 onSuccess 这张牌照决定：
-          //   clearPin   = 这次就是要"删掉密码"（区别于 disableLock 的"暂停验证"）
-          //   disableLock= 关掉验证但把密码留着，下次能直接开回来
-          // 别在这里用 lockCloseAfterVerify 反推意图 —— 那个标记对两条路都是 true。
-          var run = UNLOCK_INTENT[action];
-          if (run) run(intent);
+          /**
+           * 先播"推门"退场，再收锁屏。
+           * 整段原样搬进回调里执行（不是拆散）：hideLock 之后紧跟的三件事
+           * —— 重置 hiddenAt、按牌照执行动作、必要时再 showLock('setup') ——
+           * 依赖"锁屏已经收起"这个前提，顺序错一步就会看到 setup 被立刻关掉。
+           */
+          unlockOut(function () {
+            hideLock();
+            State.hiddenAt = 0;
+            // 该干嘛完全由 onSuccess 这张牌照决定：
+            //   clearPin   = 这次就是要"删掉密码"（区别于 disableLock 的"暂停验证"）
+            //   disableLock= 关掉验证但把密码留着，下次能直接开回来
+            // 别在这里用 lockCloseAfterVerify 反推意图 —— 那个标记对两条路都是 true。
+            var run = UNLOCK_INTENT[action];
+            if (run) run(intent);
+          });
         });
       }, 120);
     } else if (State.lockMode === 'setup') {
@@ -7938,9 +8361,11 @@ function pinPress(k) {
           var keepOff = intent === 'change' && !Meta.data.pinEnabled;
           Lock.setPin(pin).then(function () {
             if (keepOff) Meta.save({ pinEnabled: false });
-            hideLock();
-            renderSettings();
-            toast(intent === 'change' ? '密码已更新' : '密码已设置');
+            unlockOut(function () {
+              hideLock();
+              renderSettings();
+              toast(intent === 'change' ? '密码已更新' : '密码已设置');
+            });
           });
         } else {
           State.lockMode = 'setup';
@@ -8170,20 +8595,56 @@ function bindEvents() {
   });
 
   /* --- 相册：点击进入查看器（使用全局图片序列，可跨日记连续滑动） --- */
-  /* --- 时间筛选条：时间线 / 相册各一条 --- */
-  /* 点的是已经选中的那一项（很常见的误触／重复点）就什么都不做：
-     筛选没变还整页重绘一遍，纯属白等一次重排。 */
-  bindTimebar($('#tlTimebar'), function (kind, v) {
-    var before = timeKey(State.tlFilter);
-    applyTimePick(State.tlFilter, State.tlIdx || buildTimeIndex(State.entries), kind, v);
-    if (timeKey(State.tlFilter) === before) return;
+  /* --- 时间筛选入口：时间线 / 相册各一条，点开都是月历 --- */
+  /* 条件没变就不重绘（重复点同一天很常见）；变了顺带把列表滚回顶部 ——
+     筛到的就是顶上这几篇，不滚的话可能停在上一次滚到的位置、看见一片空。 */
+  bindTimebar($('#tlTimebar'), function (pick) {
+    var f = State.tlFilter;
+    if (timeKey(f) === timeKey(pick)) return;
+    f.y = pick.y; f.m = pick.m; f.d = pick.d;
     renderTimeline();
+    var sc = $('#screen-timeline .scroll');
+    if (sc) sc.scrollTop = 0;
   });
-  bindTimebar($('#galTimebar'), function (kind, v) {
-    var before = timeKey(State.galFilter);
-    applyTimePick(State.galFilter, State.galIdx || buildTimeIndex(galleryItems()), kind, v);
-    if (timeKey(State.galFilter) === before) return;
+  bindTimebar($('#galTimebar'), function (pick) {
+    var f = State.galFilter;
+    if (timeKey(f) === timeKey(pick)) return;
+    f.y = pick.y; f.m = pick.m; f.d = pick.d;
     renderGallery();
+    var sc = $('#galleryScroll');
+    if (sc) sc.scrollTop = 0;
+  });
+
+  /* --- 月历本身：取消 / 换月 / 换年 / 点日期 / 底部两枚 --- */
+  $('#calCancel').addEventListener('click', function () { closeMask(); });
+  $('#calPrev').addEventListener('click', function () { calJump(1); });   // 更早
+  $('#calNext').addEventListener('click', function () { calJump(-1); });  // 更晚
+  $('#calGrid').addEventListener('click', function (ev) {
+    var b = ev.target.closest('[data-cal-day]');
+    if (!b || b.disabled) return;
+    calPick({ y: CAL.y, m: CAL.m, d: Number(b.getAttribute('data-cal-day')) });
+  });
+  $('#calAll').addEventListener('click', function () {
+    calPick({ y: null, m: null, d: null });
+  });
+  $('#calMonth').addEventListener('click', function () {
+    calPick({ y: CAL.y, m: CAL.m, d: null });
+  });
+  $('#calYm').addEventListener('click', function () {
+    if (!CAL.ctx || CAL.ctx.idx.order.length < 2) return;   // 只有一年：没有可展的年份
+    CAL.yearOpen = !CAL.yearOpen;
+    paintCalendar();
+  });
+  $('#calYears').addEventListener('click', function (ev) {
+    var b = ev.target.closest('[data-cal-year]');
+    if (!b || !CAL.ctx) return;
+    var yy = Number(b.getAttribute('data-cal-year'));
+    var months = calMonths(CAL.ctx.idx).filter(function (x) { return x.y === yy; });
+    // 这一年写过同一个月份就留在那一月，否则落到该年最近写过的那一个月
+    if (!months.some(function (x) { return x.m === CAL.m; }) && months.length) CAL.m = months[0].m;
+    CAL.y = yy;
+    CAL.yearOpen = false;
+    paintCalendar();
   });
 
   $('#galInner').addEventListener('click', function (ev) {
@@ -8265,40 +8726,42 @@ function bindEvents() {
     /*
      * 自动保存之后，"返回"不再意味着"内容没了"：
      *   新写日记 → 退出时留着草稿，下次进来接着写（想彻底清掉点草稿条上的「清空」）；
-     *   编辑原文 → 还是原来那套"放弃修改"，因为草稿只记新写的东西。
+     *   编辑原文 → 同样留着这份修改，下次打开这一篇接着改；想回到原文点「还原」。
+     *     原文本身一个字都没动，所以这里答应"保留"是安全的。
      */
     if (State.editingId) {
       if (!hasContent) {
         State.draftAudios = [];
+        State.composerBase = null;
+        hideScreen('#screen-composer');
+        return;
+      }
+      // 压根没改过就直接退，别为"点开看了一眼"留一条草稿
+      if (!composerChanged()) {
+        Draft.clear();
+        State.draftImages = [];
+        State.draftAudios = [];
+        State.editingId = null;
+        State.composerBase = null;
         hideScreen('#screen-composer');
         return;
       }
       openDialog({
-        title: '放弃这次修改？',
-        text: '改过的内容不会被保存，这篇日记保持原样。',
+        title: '先存成草稿？',
+        text: '这次的修改已经替你存好了，下次打开这篇日记会接着这次的改。想回到原文，点发布页顶上那条「还原」。',
         buttons: [
           { label: '继续编辑' },
           {
-            label: '放弃', style: 'danger', onClick: function () {
-              // 仅释放本次新加的、尚未入库的图片
-              State.draftImages.forEach(function (it) {
-                if (it.isNew && urlCache.has(it.id)) {
-                  try { URL.revokeObjectURL(urlCache.get(it.id)); } catch (e) {}
-                  urlCache.delete(it.id);
-                }
+            label: '退出（保留修改）', style: 'primary', onClick: function () {
+              // 立刻落一次盘，不等 700ms 的攒批 —— 用户很可能马上就把应用划掉了
+              Draft.saveNow().then(function () {
+                State.draftImages = [];
+                State.draftAudios = [];
+                State.editingId = null;
+                State.composerBase = null;
+                hideScreen('#screen-composer');
+                loadHome();   // 时间线上还是原文
               });
-              // 草稿语音试听时可能已经创建过 Blob URL，一并释放
-              (State.draftAudios || []).forEach(function (a) {
-                if (urlCache.has(a.id)) {
-                  try { URL.revokeObjectURL(urlCache.get(a.id)); } catch (e) {}
-                  urlCache.delete(a.id);
-                }
-              });
-              State.draftImages = [];
-              State.draftAudios = [];
-              State.editingId = null;
-              hideScreen('#screen-composer');
-              loadHome();   // 重绘时间线，保证被释放的图片重新取回
             }
           }
         ]
@@ -8308,6 +8771,7 @@ function bindEvents() {
     if (!hasContent) {
       Draft.clear();               // 顺手把可能残留的空草稿清干净
       State.draftAudios = [];
+      State.composerBase = null;
       hideScreen('#screen-composer');
       return;
     }
@@ -8323,6 +8787,7 @@ function bindEvents() {
               State.draftImages = [];
               State.draftAudios = [];
               State.editingId = null;
+              State.composerBase = null;
               hideScreen('#screen-composer');
               loadHome();
             });
@@ -8339,13 +8804,31 @@ function bindEvents() {
       // 只从草稿中移除；Blob URL 由全局缓存持有，提交时统一释放
       State.draftImages.splice(Number(del.getAttribute('data-del')), 1);
       renderComposerGrid();
+      updatePublishState();
+      Draft.schedule();     // 删图也是一次改动，编辑模式下尤其要落盘
     }
   });
   $('#btnPublish').addEventListener('click', publish);
   $('#btnLocation').addEventListener('click', openLocationDialog);
-  /* --- 草稿条上的「清空」：连库里的图/语音一起删掉，不是只清输入框 --- */
+  /* --- 草稿条上的按钮：新写是「清空」，编辑原文是「还原」 --- */
   $('#draftBar').addEventListener('click', function (ev) {
     if (!ev.target.closest('[data-draft-clear]')) return;
+    if (State.editingId) {
+      // 还原 = 丢掉这份修改，按库里的原文重新打开；原文从头到尾没被改过，所以这一步一定回得去
+      var eid = State.editingId;
+      Draft.clear();
+      State.draftImages = [];
+      State.draftAudios = [];
+      State.editingId = null;
+      State.composerBase = null;
+      hideScreen('#screen-composer');
+      Store.getEntry(eid).then(function (e) {
+        if (e) openComposer(e, { force: true });
+        else loadHome();
+      });
+      toast('已还原为原文');
+      return;
+    }
     $('#composerText').value = '';
     State.draftImages = [];
     State.draftAudios = [];
@@ -8387,7 +8870,7 @@ function bindEvents() {
         if (l) l.textContent = '停止录音  ' + fmtVoiceTime(ms);
       },
       function (blob, mime, ms) {
-        State.draftAudios.push({ id: uid(), blob: blob, mime: mime, duration: ms, size: blob.size });
+        State.draftAudios.push({ id: uid(), blob: blob, mime: mime, duration: ms, size: blob.size, isNew: true });
         renderComposerAudios();
         updatePublishState();
         Draft.schedule();
@@ -8523,6 +9006,24 @@ function bindEvents() {
       title: '封面背景图',
       text: has ? '当前已使用自定义背景图。\n可更换为新图片，或恢复默认渐变。' : '选择一张图片作为启动封面的背景，图片仅保存在本机。',
       buttons: buttons
+    });
+  });
+  /* 背景图显示方式：完整显示（contain，默认）/ 铺满裁切（cover） */
+  $('#setCoverFit').addEventListener('click', function () {
+    var cur = Meta.data.coverBgFit === 'cover' ? 'cover' : 'contain';
+    function pick(v) {
+      Meta.save({ coverBgFit: v });
+      renderSettings();
+      toast(v === 'cover' ? '已改为铺满裁切' : '已改为完整显示');
+    }
+    openDialog({
+      title: '背景图显示',
+      text: '「完整显示」整张图都在屏幕里，上下空出的地方用同一张图模糊垫底。\n「铺满裁切」图铺满整屏，四周会被裁掉一部分。',
+      buttons: [
+        { label: '取消' },
+        { label: '完整显示', style: cur === 'contain' ? 'primary' : '', onClick: function () { pick('contain'); } },
+        { label: '铺满裁切', style: cur === 'cover' ? 'primary' : '', onClick: function () { pick('cover'); } }
+      ]
     });
   });
   /* 遮罩开关：on = 保留原有遮罩渐变；off = 去掉遮罩（coverHideOverlay=true） */
@@ -9005,11 +9506,18 @@ function bindEvents() {
   /* --- 后台自动上锁 --- */
   document.addEventListener('visibilitychange', function () {
     if (document.hidden) {
+      // 切到后台很可能就再也回不来了（系统回收 / 用户直接划掉），先把发布页落一次盘。
+      // 不等 700ms 的攒批，那点时间足够 App 被冻结。
+      if ($('#screen-composer').classList.contains('active')) Draft.saveNow();
       State.hiddenAt = Date.now();
     } else if (Meta.data.pinEnabled && Meta.data.pinHash && State.hiddenAt && Meta.data.autoLockSec > 0) {
       if (Date.now() - State.hiddenAt > Meta.data.autoLockSec * 1000) showLock('verify');
       State.hiddenAt = 0;
     }
+  });
+  /* WebView 被整个杀掉时不一定有 visibilitychange，pagehide 兜最后一道 */
+  window.addEventListener('pagehide', function () {
+    if ($('#screen-composer').classList.contains('active')) Draft.saveNow();
   });
 
   /* --- App 内：接管系统返回键（浏览器里是空操作） --- */

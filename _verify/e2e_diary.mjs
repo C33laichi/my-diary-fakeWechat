@@ -2134,23 +2134,23 @@ try {
   await cdp.shot('16c-stats-geometry.png');
 
   /**
-   * [18c] 时间线 / 相册的时间筛选：年 → 月 → 日 三级下钻。
-   * 注入跨年月的数据（不落库，和 [18b] 一样只改内存里的 State.entries），
-   * 因为前面的用例都只有 1 篇日记，撑不出"选年份 / 选月份 / 选日期"三层。
-   *
-   * 几个容易做错的点：
-   *  ① 所有记录都在同一天时不该出现筛选条 —— 没有可筛的分支，是纯噪音；
-   *     但同一个月里的不同日期**有**分支，这时直接给日期行（不摆那行"全年 / 9月"）。
-   *  ② 日期行可能来自"隐含月份"（该年只有一个月）。选日时必须把月份补齐，
-   *     否则 {y,m:null,d:20} 会匹配到全年任何一个 20 号。
-   *  ③ 相册只按**有图片的日期**建索引（某月写了日记但没配图，相册里就不该有它），
-   *     所以两个页面必须各自持有筛选状态，不能共用。
+   * [18c] 时间线 / 相册的日期筛选：一行入口 + 整月日历。
+   * v2.16 把「年 → 月 → 日 三行横向滚动的 chip」换成了月历弹层，
+   * 这里按新交互重写，覆盖的是同一批语义（plus 月历自身的边界）：
+   *  ① 所有记录都在同一天 → 没有可筛的分支，入口整条不出现；
+   *  ② 入口只有一行：日历图标 + 当前范围 + 下箭头，不再有横向 chip 行；
+   *  ③ 月历默认落在**最近写过**的那个月，只有有记录且不是未来的日子可点；
+   *  ④ 箭头只在「有记录的月份」之间跳，到头就置灰，不会滑进空月份；
+   *  ⑤ 跨年时点标题展开年份列表（只有一年时不给这个入口）；
+   *  ⑥ 底部「全部 / 只看这个月」是两条一键出口，已是当前状态就置灰；
+   *  ⑦ 相册只按**有图片的日期**建索引，且与时间线各自持有筛选状态；
+   *  ⑧ 筛选指向的日期被删掉后要自动降级（不能停在空的一天上）。
    */
-  console.log('\n[18c] 时间线 / 相册：按年月日筛选');
+  console.log('\n[18c] 时间线 / 相册：按日期筛选（月历）');
   await cdp.viewport(390, 844, true);
   await sleep(400);
   // ⚠️ [18b] 结束时停在统计页 —— 它是盖在标签页之上的一个独立 screen，
-  //    不关掉就切 tab 的话，点击会命中统计卡片（点 chip 时实际命中 .stat-card，踩过）
+  //    不关掉就切 tab 的话，点击会命中统计卡片（点入口时实际命中 .stat-card，踩过）
   await cdp.evalJs(`(() => {
     const s = document.getElementById('screen-stats');
     const b = document.getElementById('btnStatsBack');
@@ -2161,6 +2161,33 @@ try {
   await sleep(500);
   await cdp.evalJs(`(() => { const s = document.querySelector('#screen-timeline .scroll'); if (s) s.scrollTop = 0; return true; })()`);
 
+  // 月历的几个取值口径固定在下面这两个小工具里，后面所有断言都用它，避免每个用例各写一遍
+  const calInfo = () => cdp.evalJs(`(() => {
+    const s = document.getElementById('calSheet');
+    const cells = [...document.querySelectorAll('#calGrid .cal-cell')];
+    const q = (sel) => document.querySelector(sel);
+    return {
+      shown: s.style.display !== 'none' && document.getElementById('mask').classList.contains('show'),
+      ym: q('#calYmText').textContent,
+      title: s.querySelector('.dp-title').textContent,
+      days: cells.filter(c => c.dataset.calDay).length,
+      dots: cells.filter(c => c.classList.contains('has')).map(c => c.dataset.calDay),
+      on: cells.filter(c => c.classList.contains('on')).map(c => c.dataset.calDay),
+      prevOff: q('#calPrev').disabled,
+      nextOff: q('#calNext').disabled,
+      monthOff: q('#calMonth').disabled,
+      allOff: q('#calAll').disabled,
+      yearsShown: !q('#calYears').hidden,
+      years: [...q('#calYears').querySelectorAll('button')].map(b => b.textContent),
+      h: Math.round(s.getBoundingClientRect().height) }; })()`);
+  const barInfo = () => cdp.evalJs(`(() => {
+    const h = document.getElementById('tlTimebar');
+    return { gal: false, hidden: h.hidden,
+      label: (h.querySelector('.tbar-label') || {}).textContent || '',
+      hasClear: !!h.querySelector('[data-cal-clear]'),
+      rows: h.querySelectorAll('.tb-row').length,
+      h: Math.round(h.getBoundingClientRect().height) }; })()`);
+
   // ① 所有记录都在同一天：没有可筛的分支，整条不出现
   const sameDay = await cdp.evalJs(`(() => {
     const mk = (i) => ({ id: 'sd-' + i, text: '同一天的记录 ' + i, images: [],
@@ -2169,40 +2196,66 @@ try {
     window.__diary__.State.tlFilter = { y: null, m: null, d: null };
     window.__diary__.renderTimeline();
     return document.getElementById('tlTimebar').hidden; })()`);
-  check('所有记录都在同一天时不显示筛选条（没有可筛的分支）', sameDay === true, `hidden=${sameDay}`);
+  check('所有记录都在同一天时不显示筛选入口（没有可筛的分支）', sameDay === true, `hidden=${sameDay}`);
 
-  // ② 同一个月、不同日期：跳过年份/月份行，直接给日期行
-  const oneMonth = await cdp.evalJs(`(() => {
+  // ② 同一个月、不同日期：入口只有一行，点开直接是那个月的日历
+  await cdp.evalJs(`(() => {
     const mk = (d, i) => ({ id: 'om-' + i, text: '同一月的第 ' + i + ' 篇', images: [],
       createdAt: new Date(2026, 8, d, 10, 0, 0).getTime(), updatedAt: 0 });
     window.__diary__.State.entries = [mk(20, 1), mk(5, 2)];
     window.__diary__.State.tlFilter = { y: null, m: null, d: null };
     window.__diary__.renderTimeline();
-    const rows = [...document.querySelectorAll('#tlTimebar .tb-row')];
-    return { hidden: document.getElementById('tlTimebar').hidden, rows: rows.length,
-             chips: rows[0] ? [...rows[0].querySelectorAll('.tb-chip')].map(b => b.textContent.trim()) : [] }; })()`);
-  check('单月多天：不摆年/月行，直接给出该月有记录的日期',
-    oneMonth.hidden === false && oneMonth.rows === 1 &&
-      oneMonth.chips.join(' | ') === '全月 | 5日 · 1篇 | 20日 · 1篇',
-    `${oneMonth.rows} 行 / ${oneMonth.chips.join(' | ')}`);
+    return true; })()`);
+  await sleep(300);
+  const oneBar = await barInfo();
+  check('入口收成一行（原来最多三行 chip，现在一行 40px 出头）',
+    oneBar.hidden === false && oneBar.rows === 0 && oneBar.label === '全部' && oneBar.h > 0 && oneBar.h <= 60,
+    `${oneBar.rows} 行 chip / 高 ${oneBar.h}px / 文案「${oneBar.label}」`);
+  check('未筛选时入口不带叉号（没有可清的东西）', oneBar.hasClear === false);
 
-  await cdp.clickSel('#tlTimebar .tb-chip[data-tb="d"][data-v="20"]');
-  await sleep(400);
+  await cdp.clickSel('#tlTimebar [data-cal-open]');
+  await sleep(500);
+  const cal1 = await calInfo();
+  check('点入口弹出月历，落在最近写过的那个月', cal1.shown === true && cal1.ym === '2026年9月', `${cal1.ym} / shown=${cal1.shown}`);
+  check('月历标题写明这是按日期筛选', cal1.title === '按日期筛选', cal1.title);
+  check('有记录的日子打点（5 / 20 日），其它日子置灰', cal1.dots.join(',') === '5,20', cal1.dots.join(','));
+  check('整月日期都摆出来（9 月 30 天）', cal1.days === 30, `${cal1.days} 个日格`);
+  check('只有一个月有记录时左右箭头都置灰', cal1.prevOff === true && cal1.nextOff === true,
+    `${cal1.prevOff}/${cal1.nextOff}`);
+  check('未筛选时「全部」置灰、「只看这个月」可用', cal1.allOff === true && cal1.monthOff === false,
+    `全部=${cal1.allOff} 本月=${cal1.monthOff}`);
+  check('只有一年数据时不给年份列表（点了也是同一年）', cal1.yearsShown === false);
+  await cdp.shot('14c-calendar-sheet.png');
+
+  // ③ 点某一天 → 筛到那天，弹层自动收起
+  await cdp.clickSel('#calGrid [data-cal-day="20"]');
+  await sleep(500);
   const d20 = await cdp.evalJs(`(() => ({ posts: document.querySelectorAll('#timeline .post').length,
-    stat: document.getElementById('meStat').textContent }))()`);
-  check('选到某一天只剩那一天的 1 篇', d20.posts === 1, `${d20.posts} 篇`);
+    filter: JSON.stringify(window.__diary__.State.tlFilter),
+    stat: document.getElementById('meStat').textContent,
+    mask: document.getElementById('mask').classList.contains('show') }))()`);
+  check('点某一天只筛到那天（1 篇）', d20.posts === 1 && d20.filter === '{"y":2026,"m":9,"d":20}',
+    `${d20.posts} 篇 / ${d20.filter}`);
   check('日期筛选交代范围与总数（2026年9月20日 · 1 篇 / 共 2 篇）',
     /2026年9月20日 · 1 篇 \/ 共 2 篇/.test(d20.stat), d20.stat);
+  check('选完自动收起月历', d20.mask === false);
+  const afterPick = await barInfo();
+  check('入口回显当前范围，并长出一枚叉号',
+    afterPick.label === '2026年9月20日' && afterPick.hasClear === true,
+    `「${afterPick.label}」/ 叉号=${afterPick.hasClear}`);
 
+  // ④ 叉号一键回到全部（不再需要逐级点「全月 / 全年 / 全部」）
   const dReset = await cdp.evalJs(`(() => {
-    document.querySelector('#tlTimebar .tb-chip[data-tb="d"][data-v=""]').click();
+    document.querySelector('#tlTimebar [data-cal-clear]').click();
     return { posts: document.querySelectorAll('#timeline .post').length,
-             filter: JSON.stringify(window.__diary__.State.tlFilter) }; })()`);
-  check('点「全月」回到整月，且不残留看不见的年份筛选',
-    dReset.posts === 2 && dReset.filter === '{"y":null,"m":null,"d":null}',
-    `${dReset.posts} 篇 / ${dReset.filter}`);
+             filter: JSON.stringify(window.__diary__.State.tlFilter),
+             label: (document.querySelector('#tlTimebar .tbar-label') || {}).textContent || '',
+             hasClear: !!document.querySelector('#tlTimebar [data-cal-clear]') }; })()`);
+  check('点叉号一键回到全部，且不残留看不见的筛选条件',
+    dReset.posts === 2 && dReset.filter === '{"y":null,"m":null,"d":null}' && dReset.label === '全部' && dReset.hasClear === false,
+    `${dReset.posts} 篇 / ${dReset.filter} / 「${dReset.label}」`);
 
-  // ③ 筛选指向的日期被删掉后要自动降级，不能停在"空的一天"上
+  // ⑤ 筛选指向的日期被删掉后要自动降级，不能停在"空的一天"上
   const stale = await cdp.evalJs(`(() => {
     const mk = (d, i) => ({ id: 'st-' + i, text: '待删 ' + i, images: [],
       createdAt: new Date(2026, 8, d, 10, 0, 0).getTime(), updatedAt: 0 });
@@ -2222,7 +2275,7 @@ try {
       stale.hidden === true && !/2026年/.test(stale.stat),
     `${stale.filter} / ${stale.posts} 篇 / ${stale.stat}`);
 
-  // ④ 造跨 2 年 3 个月的数据：2026-10(1篇有图) / 2026-09(3篇，2篇有图) / 2025-11(2篇无图)
+  // ⑥ 造跨 2 年 3 个月的数据：2026-10(1篇有图) / 2026-09(3篇，2篇有图) / 2025-11(2篇无图)
   // 从库里（而不是内存）取一张真图 id：内存里的 entries 已被上面的用例换成假的，
   // 而 window 上的临时变量也可能被中途的页面重载冲掉 —— 只有 Store 里的才是稳的
   await cdp.evalJs(`(() => {
@@ -2250,127 +2303,115 @@ try {
     window.__diary__.State.tlFilter = { y: null, m: null, d: null };
     window.__diary__.State.galFilter = { y: null, m: null, d: null };
     window.__diary__.renderTimeline();
-    return { pid: pid,
-             rows: document.querySelectorAll('#tlTimebar .tb-row').length,
-             chips: [...document.querySelectorAll('#tlTimebar .tb-chip')].map(b => b.textContent.trim()),
-             posts: document.querySelectorAll('#timeline .post').length }; })()`);
-  check('跨年月时给出年份行（全部 + 各年，并标篇数）',
-    seed.rows === 1 && seed.chips[0] === '全部' &&
-      /^2026年 · 4篇$/.test(seed.chips[1]) && /^2025年 · 2篇$/.test(seed.chips[2]),
-    seed.chips.join(' | '));
-  check('未选年份时先不铺月份（不然一行塞 12 个月）', seed.rows === 1, `${seed.rows} 行`);
-  check('筛选条本身不改变列表（默认仍是全部 6 篇）', seed.posts === 6, `${seed.posts} 篇`);
+    return { pid: pid, posts: document.querySelectorAll('#timeline .post').length }; })()`);
+  check('筛选入口本身不改变列表（默认仍是全部 6 篇）', seed.posts === 6, `${seed.posts} 篇`);
 
-  await cdp.clickSel('#tlTimebar .tb-chip[data-tb="y"][data-v="2026"]');
-  await sleep(400);
-  const y26 = await cdp.evalJs(`(() => {
-    const rows = [...document.querySelectorAll('#tlTimebar .tb-row')];
-    return { rows: rows.length,
-             months: [...rows[1].querySelectorAll('.tb-chip')].map(b => b.textContent.trim()),
-             posts: document.querySelectorAll('#timeline .post').length,
-             stat: document.getElementById('meStat').textContent }; })()`);
-  check('选中年份后展开该年**有记录**的月份（全年 + 9月 + 10月）',
-    y26.rows === 2 && y26.months[0] === '全年' &&
-      /^9月 · 3篇$/.test(y26.months[1]) && /^10月 · 1篇$/.test(y26.months[2]),
-    y26.months.join(' | '));
-  check('选中 2026 年后只剩该年 4 篇', y26.posts === 4, `${y26.posts} 篇`);
-  check('筛选时交代清楚范围与总数', /2026年 · 4 篇 \/ 共 6 篇/.test(y26.stat), y26.stat);
-  check('未选月份时先不铺日期', y26.rows === 2, `${y26.rows} 行`);
+  await cdp.clickSel('#tlTimebar [data-cal-open]');
+  await sleep(500);
+  const cal2 = await calInfo();
+  check('跨年月时默认落在最新那个月（2026 年 10 月）', cal2.ym === '2026年10月' && cal2.dots.join(',') === '3', `${cal2.ym} / 点=${cal2.dots.join(',')}`);
+  check('还有更早的月份时「更早」可用、「更晚」置灰', cal2.prevOff === false && cal2.nextOff === true,
+    `prev=${cal2.prevOff} next=${cal2.nextOff}`);
+  check('跨年时年份列表默认收起（点标题才展开）', cal2.yearsShown === false, `yearsShown=${cal2.yearsShown}`);
+  await cdp.clickSel('#calYm');
+  await sleep(300);
+  const years = await calInfo();
+  check('年份列表列出各年与篇数', /^2026年 · 4篇$/.test(years.years[0] || '') && /^2025年 · 2篇$/.test(years.years[1] || ''),
+    years.years.join(' | '));
+  await cdp.shot('14d-calendar-years.png');
 
-  await cdp.clickSel('#tlTimebar .tb-chip[data-tb="m"][data-v="9"]');
+  // ⑦ 箭头在有记录的月份之间跳：10 月 → 9 月
+  await cdp.clickSel('#calYm');            // 收起年份列表，回到只看日历
+  await sleep(250);
+  await cdp.clickSel('#calPrev');
   await sleep(400);
+  const cal3 = await calInfo();
+  check('「更早」跳到前一个有记录的月份（2026 年 9 月）', cal3.ym === '2026年9月', cal3.ym);
+  check('跳过去后只给这个月的记录打点（5 / 12 / 20）', cal3.dots.join(',') === '5,12,20', cal3.dots.join(','));
+  check('9 月还有更早的月份（2025-11）→「更早」仍可用', cal3.prevOff === false, `prev=${cal3.prevOff}`);
+
+  // ⑧ 「只看这个月」
+  await cdp.clickSel('#calMonth');
+  await sleep(500);
   const m9f = await cdp.evalJs(`(() => ({ posts: document.querySelectorAll('#timeline .post').length,
-    stat: document.getElementById('meStat').textContent }))()`);
-  check('选中 9 月后只剩 3 篇', m9f.posts === 3, `${m9f.posts} 篇`);
+    filter: JSON.stringify(window.__diary__.State.tlFilter),
+    stat: document.getElementById('meStat').textContent,
+    label: (document.querySelector('#tlTimebar .tbar-label') || {}).textContent || '' }))()`);
+  check('「只看这个月」筛到整月（3 篇）', m9f.posts === 3 && m9f.filter === '{"y":2026,"m":9,"d":null}',
+    `${m9f.posts} 篇 / ${m9f.filter}`);
   check('月份筛选也交代总数（2026年9月 · 3 篇 / 共 6 篇）',
     /2026年9月 · 3 篇 \/ 共 6 篇/.test(m9f.stat), m9f.stat);
+  check('入口回显月份范围', m9f.label === '2026年9月', m9f.label);
 
-  const dayRow = await cdp.evalJs(`(() => {
-    const rows = [...document.querySelectorAll('#tlTimebar .tb-row')];
-    return { rows: rows.length,
-             days: rows[2] ? [...rows[2].querySelectorAll('.tb-chip')].map(b => b.textContent.trim()) : [] }; })()`);
-  check('选中月份后展开该月**有记录**的日期（全月 + 5/12/20 日）',
-    dayRow.rows === 3 && dayRow.days[0] === '全月' &&
-      /^5日 · 1篇$/.test(dayRow.days[1]) && /^12日 · 1篇$/.test(dayRow.days[2]) && /^20日 · 1篇$/.test(dayRow.days[3]),
-    dayRow.days.join(' | '));
-
-  await cdp.clickSel('#tlTimebar .tb-chip[data-tb="d"][data-v="12"]');
-  await sleep(400);
+  // ⑨ 再打开：停在被筛的月份，高亮那天，已是当前状态的按钮置灰
+  await cdp.clickSel('#tlTimebar [data-cal-open]');
+  await sleep(450);
+  await cdp.clickSel('#calGrid [data-cal-day="12"]');
+  await sleep(500);
   const tlD12 = await cdp.evalJs(`(() => ({ posts: document.querySelectorAll('#timeline .post').length,
     stat: document.getElementById('meStat').textContent,
-    rows: document.querySelectorAll('#tlTimebar .tb-row').length }))()`);
+    sc: Math.round((document.querySelector('#screen-timeline .scroll') || {}).scrollTop || 0) }))()`);
   check('选中 12 日后只剩 1 篇', tlD12.posts === 1, `${tlD12.posts} 篇`);
-  check('日筛选时年份/月份行仍在（可逐级退回）',
-    tlD12.rows === 3 && /2026年9月12日 · 1 篇 \/ 共 6 篇/.test(tlD12.stat), `${tlD12.rows} 行 / ${tlD12.stat}`);
+  check('日筛选时范围标注到日（2026年9月12日 · 1 篇 / 共 6 篇）',
+    /2026年9月12日 · 1 篇 \/ 共 6 篇/.test(tlD12.stat), tlD12.stat);
+  check('筛完列表回到顶部（不然可能停在上次滚到的位置，看见一片空）', tlD12.sc === 0, `scrollTop=${tlD12.sc}`);
   await cdp.shot('14a-timeline-dayfilter.png');
 
-  await cdp.clickSel('#tlTimebar .tb-chip[data-tb="d"][data-v=""]');
-  await sleep(350);
-  check('点「全月」回到 9 月的 3 篇',
-    await cdp.evalJs(`document.querySelectorAll('#timeline .post').length`) === 3);
+  await cdp.clickSel('#tlTimebar [data-cal-open]');
+  await sleep(450);
+  const cal4 = await calInfo();
+  check('再打开停在被筛的月份，并高亮那一天',
+    cal4.ym === '2026年9月' && cal4.on.join(',') === '12', `${cal4.ym} / on=${cal4.on.join(',')}`);
+  check('已是「只看这个月」之外的状态 → 该按钮可用', cal4.monthOff === false, `monthOff=${cal4.monthOff}`);
 
-  await cdp.clickSel('#tlTimebar .tb-chip[data-tb="m"][data-v=""]');
-  await sleep(350);
-  check('点「全年」回到 2026 年的 4 篇',
-    await cdp.evalJs(`document.querySelectorAll('#timeline .post').length`) === 4);
+  // ⑩ 「全部」回到 6 篇
+  await cdp.clickSel('#calAll');
+  await sleep(500);
+  const allBack = await cdp.evalJs(`(() => ({ posts: document.querySelectorAll('#timeline .post').length,
+    filter: JSON.stringify(window.__diary__.State.tlFilter) }))()`);
+  check('点「全部」回到 6 篇', allBack.posts === 6 && allBack.filter === '{"y":null,"m":null,"d":null}',
+    `${allBack.posts} 篇 / ${allBack.filter}`);
 
-  await cdp.clickSel('#tlTimebar .tb-chip[data-tb="y"][data-v=""]');
-  await sleep(400);
-  check('点「全部」回到 6 篇',
-    await cdp.evalJs(`document.querySelectorAll('#timeline .post').length`) === 6);
-
-  // ⑤ 相册：只对有图片的日期建索引，且状态与时间线彼此独立
+  // ⑪ 相册：只对有图片的日期建索引，且状态与时间线彼此独立
   await cdp.evalJs(`window.__diary__.switchTab('gallery')`);
   await sleep(650);
-  const galBar = await cdp.evalJs(`(() => ({
-    hidden: document.getElementById('galTimebar').hidden,
-    rows: document.querySelectorAll('#galTimebar .tb-row').length,
-    chips: [...document.querySelectorAll('#galTimebar .tb-chip')].map(b => b.textContent.trim()),
-    months: document.querySelectorAll('.gal-month').length }))()`);
-  check('相册筛选条只按有图片的月份建索引（不列出没图的 2025-11）',
-    galBar.hidden === false && galBar.months === 2 && galBar.rows === 1 &&
-      galBar.chips[0] === '全年' && /^9月 · 2张$/.test(galBar.chips[1]) && /^10月 · 1张$/.test(galBar.chips[2]),
-    `${galBar.months} 组 / ${galBar.chips.join(' | ')} / pid=${pid ? '有' : '空'}`);
+  const galBar = await cdp.evalJs(`(() => {
+    const h = document.getElementById('galTimebar');
+    return { hidden: h.hidden, label: (h.querySelector('.tbar-label') || {}).textContent || '',
+             months: document.querySelectorAll('.gal-month').length }; })()`);
+  check('相册也有同样的日期入口', galBar.hidden === false && galBar.label === '全部' && galBar.months === 2,
+    `hidden=${galBar.hidden} / 「${galBar.label}」/ ${galBar.months} 组`);
 
-  await cdp.clickSel('#galTimebar .tb-chip[data-tb="m"][data-v="9"]');
-  await sleep(450);
-  const gal9 = await cdp.evalJs(`(() => ({
-    months: document.querySelectorAll('.gal-month').length,
-    head: (document.querySelector('.pane-head') || {}).textContent || '',
-    tlFilter: JSON.stringify(window.__diary__.State.tlFilter) }))()`);
-  check('相册筛到 9 月只剩该月一组', gal9.months === 1, `${gal9.months} 组`);
-  check('相册范围标注带总数', /2026年9月 · 2 张 \/ 共 3 张/.test(gal9.head), gal9.head);
-  check('相册与时间线各持一份筛选（互不串台）',
-    gal9.tlFilter === '{"y":null,"m":null,"d":null}', gal9.tlFilter);
+  await cdp.clickSel('#galTimebar [data-cal-open]');
+  await sleep(500);
+  const galCal = await calInfo();
+  check('相册的月历只给有图的日期打点（10/3；9 月的 5 日没图）', galCal.dots.join(',') === '3', galCal.dots.join(','));
+  await cdp.clickSel('#calPrev');
+  await sleep(400);
+  const galCal9 = await calInfo();
+  check('相册 9 月只标 12 / 20 两天（5 日那篇没配图）', galCal9.ym === '2026年9月' && galCal9.dots.join(',') === '12,20',
+    `${galCal9.ym} / ${galCal9.dots.join(',')}`);
+  check('相册 9 月已是最后一个月有图 →「更早」置灰（不会滑进 2025-11 那两个月没图的月份）',
+    galCal9.prevOff === true, `prev=${galCal9.prevOff}`);
 
-  const galDays = await cdp.evalJs(`(() => {
-    const rows = [...document.querySelectorAll('#galTimebar .tb-row')];
-    return { rows: rows.length,
-             days: rows[1] ? [...rows[1].querySelectorAll('.tb-chip')].map(b => b.textContent.trim()) : [] }; })()`);
-  check('相册选中月份后也给出该月有图片的日期（全月 + 12/20 日）',
-    galDays.rows === 2 && galDays.days[0] === '全月' &&
-      /^12日 · 1张$/.test(galDays.days[1]) && /^20日 · 1张$/.test(galDays.days[2]),
-    galDays.days.join(' | '));
-
-  await cdp.clickSel('#galTimebar .tb-chip[data-tb="d"][data-v="20"]');
-  await sleep(450);
+  await cdp.clickSel('#calGrid [data-cal-day="20"]');
+  await sleep(500);
   const galD20 = await cdp.evalJs(`(() => ({
     months: document.querySelectorAll('.gal-month').length,
     imgs: document.querySelectorAll('.gal-grid img').length,
     head: (document.querySelector('.pane-head') || {}).textContent || '',
-    list: window.__diary__.State.galleryList.length }))()`);
+    filter: JSON.stringify(window.__diary__.State.galFilter),
+    list: window.__diary__.State.galleryList.length,
+    tlFilter: JSON.stringify(window.__diary__.State.tlFilter) }))()`);
   check('相册筛到某一天只剩那张图',
     galD20.months === 1 && galD20.imgs === 1 && galD20.list === 1,
     `${galD20.months} 组 / ${galD20.imgs} 张 / 序列 ${galD20.list}`);
   check('相册日期范围标注带总数（2026年9月20日 · 1 张 / 共 3 张）',
     /2026年9月20日 · 1 张 \/ 共 3 张/.test(galD20.head), galD20.head);
   check('查看器序列只含这一天（翻页不会翻到别的日期）', galD20.list === 1, `序列 ${galD20.list}`);
+  check('相册与时间线各持一份筛选（互不串台）',
+    galD20.tlFilter === '{"y":null,"m":null,"d":null}', galD20.tlFilter);
   await cdp.shot('14b-gallery-timefilter.png');
-
-  await cdp.clickSel('#galTimebar .tb-chip[data-tb="d"][data-v=""]');
-  await sleep(350);
-  check('相册点「全月」回到 9 月的 2 张',
-    await cdp.evalJs(`document.querySelectorAll('.gal-grid img').length`) === 2);
 
   console.log('\n[19] 控制台异常');
   const errs = cdp.pageErrors();

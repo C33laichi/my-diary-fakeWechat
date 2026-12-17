@@ -155,14 +155,11 @@ try {
   await cdp.viewport(390, 844, true, 2);
   await enter();
 
-  /** chip 行横向滚动：把选中的那枚露出来（否则最右一枚会被截成半截） */
-  const revealChips = (hostSel) => cdp.evalJs(`(() => {
-    document.querySelectorAll('${hostSel} .tb-row').forEach(function (row) {
-      const on = row.querySelector('.tb-chip.on');
-      if (!on) return;
-      row.scrollLeft = Math.max(0, on.offsetLeft + on.offsetWidth - row.clientWidth + 14);
-    });
-    return true; })()`);
+  /** 打开月历（入口这一行是筛选唯一的人口，点它就弹整月日历） */
+  const openCal = async (hostSel) => {
+    await cdp.evalJs(`document.querySelector('${hostSel} [data-cal-open]').click()`);
+    await sleep(650);
+  };
 
   /* ---------- 写入示例数据 ---------- */
   console.log('写入示例数据…');
@@ -308,15 +305,27 @@ try {
 
   console.log('截图：');
 
-  // 1) 时间线：选中最新的月份 → 月份行 + 日期行同时出现（本版重点）
+  // 1) 时间线：月历弹层 → 点某天 → 只看这个月（三个状态各一张，本版重点）
   await cdp.evalJs(`window.__diary__.switchTab('timeline')`);
   await sleep(600);
-  await cdp.evalJs(`(() => {
-    const b = [...document.querySelectorAll('#tlTimebar .tb-chip[data-tb="m"]')]
-      .filter(function (x) { return x.getAttribute('data-v'); }).pop();
-    if (b) b.click(); return !!b; })()`);
+  await openCal('#tlTimebar');
+  await cdp.snap('calendar.jpg', T.phone[0], T.phone[1]);
+  // 点当月最后一个有绿点的日子 —— 列表会只剩那一天
+  const picked = await cdp.evalJs(`(() => {
+    const cells = [...document.querySelectorAll('#calGrid .cal-cell.has')];
+    const c = cells[cells.length - 1];
+    if (!c) return false;
+    c.click();
+    return document.querySelector('#tlTimebar .tbar-label').textContent; })()`);
   await sleep(700);
-  await revealChips('#tlTimebar');
+  await cdp.evalJs(`(() => { const s = document.querySelector('#screen-timeline .scroll'); if (s) s.scrollTop = 0; return true; })()`);
+  await sleep(600);
+  await cdp.snap('calendar-picked.jpg', T.phone[0], T.phone[1]);
+  console.log('    筛到：' + picked);
+  // 再看「只看这个月」：整月摊开
+  await openCal('#tlTimebar');
+  await cdp.evalJs(`(() => { const b = document.getElementById('calMonth'); if (b) b.click(); return !!b; })()`);
+  await sleep(700);
   await cdp.evalJs(`(() => { const s = document.querySelector('#screen-timeline .scroll'); if (s) s.scrollTop = 0; return true; })()`);
   await sleep(800);
   await cdp.snap('timeline.jpg', T.phone[0], T.phone[1]);
@@ -326,22 +335,19 @@ try {
   await sleep(600);
   await cdp.snap('location-timeline.jpg', T.phone[0], T.phone[1]);
 
-  // 2) 相册：同样选中最新月份
+  // 2) 相册：同样筛到最新月份
   await cdp.evalJs(`window.__diary__.switchTab('gallery')`);
   await sleep(650);
-  await cdp.evalJs(`(() => {
-    const b = [...document.querySelectorAll('#galTimebar .tb-chip[data-tb="m"]')]
-      .filter(function (x) { return x.getAttribute('data-v'); }).pop();
-    if (b) b.click(); return !!b; })()`);
+  await openCal('#galTimebar');
+  await cdp.evalJs(`(() => { const b = document.getElementById('calMonth'); if (b) b.click(); return !!b; })()`);
   await sleep(800);
-  await revealChips('#galTimebar');
   await cdp.snap('gallery.jpg', T.phone[0], T.phone[1]);
 
   // 3) 九宫格：回到时间线、放开筛选，把九图那篇滚到导航栏下方
   await cdp.evalJs(`window.__diary__.switchTab('timeline')`);
   await sleep(500);
   await cdp.evalJs(`(() => {
-    const b = document.querySelector('#tlTimebar .tb-chip[data-tb="m"][data-v=""]');
+    const b = document.querySelector('#tlTimebar [data-cal-clear]');
     if (b) b.click(); return !!b; })()`);
   await sleep(600);
   await cdp.evalJs(`(() => {
@@ -443,16 +449,13 @@ try {
   await cdp.click('#btnBillsBack');
   await sleep(500);
 
-  // 8) 深色：时间线（选中最新的月份，筛选条在深色下也要看得清）
+  // 8) 深色：时间线（用月历筛到本月，入口与弹层在深色下也要看得清）
   await cdp.evalJs(`(() => { const D = window.__diary__; D.Meta.save({ theme: 'dark' }); D.applyTheme('dark'); return true; })()`);
   await cdp.evalJs(`window.__diary__.switchTab('timeline')`);
   await sleep(600);
-  await cdp.evalJs(`(() => {
-    const b = [...document.querySelectorAll('#tlTimebar .tb-chip[data-tb="m"]')]
-      .filter(function (x) { return x.getAttribute('data-v'); }).pop();
-    if (b) b.click(); return !!b; })()`);
+  await openCal('#tlTimebar');
+  await cdp.evalJs(`(() => { const b = document.getElementById('calMonth'); if (b) b.click(); return !!b; })()`);
   await sleep(700);
-  await revealChips('#tlTimebar');
   await cdp.evalJs(`(() => { const s = document.querySelector('#screen-timeline .scroll'); if (s) s.scrollTop = 0; return true; })()`);
   await sleep(700);
   await cdp.snap('dark-mode.jpg', T.phone[0], T.phone[1]);

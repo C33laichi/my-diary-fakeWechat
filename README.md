@@ -51,6 +51,10 @@
 <td align="center"><img src="docs/screenshots/backup-remind.jpg" width="190" alt="备份提醒"><br><sub>久没备份，时间线顶上提一句</sub></td>
 <td align="center"><img src="docs/screenshots/theme-switch.jpg" width="190" alt="换主题"><br><sub>换主题 · 从指尖铺开</sub></td>
 </tr>
+<tr>
+<td align="center"><img src="docs/screenshots/calendar.jpg" width="190" alt="按月历筛"><br><sub>按日期筛 · 点开一张月历</sub></td>
+<td align="center"><img src="docs/screenshots/calendar-picked.jpg" width="190" alt="筛到某天"><br><sub>点某天 · 就只剩那一天</sub></td>
+</tr>
 </table>
 
 <p align="center">
@@ -234,6 +238,19 @@ node _verify/apk_peek.mjs my-diary-v2.11-release.apk
 ```
 
 ## 更新记录
+
+### v2.16.0 · 按日期筛换成一张月历
+
+- 时间线 / 相册顶上的日期筛选不再是一直往右划的一排标签，收成一行：日历图标 + 现在筛的是哪一段 + 一个下箭头
+- 点开就是整月日历：有写过日记的日子打一个绿点，其余日子灰着点不动（点进去也只有一片空）；今天带一圈细线
+- 点某一天，弹层自己收起，列表只剩那一天，顶上一行写成绿色的「2026年12月11日」，右边多一枚 ✕，点它就回到全部
+- 左右两个箭头只在**有记录的月份**之间前后跳，不会滑进连续几个空月份；到头就置灰
+- 跨度不止一年时，点中间的「2026年12月」展开年份，写清每一年有几篇，点了直接跳过去
+- 底部两枚一键出口：「全部」和「只看这个月」；已经是这个状态的那枚会置灰，不会点了没反应
+- 「只看这个月」指的是日历当前翻到的那一个月（可能是去年 11 月），不是"今天所在的月"
+- 出过一篇新日记、或者把筛选指向的那一篇删了，筛选会自动让开，不会停在一个空日期上
+- 相册是同一套入口，但只给**有图片的日期**打点，和时间线的筛选各存一份，互不串台
+- 一行入口高 51px，比过去最多三行的标签省下小半屏
 
 ### v2.15.0 · 草稿、备份提醒、换主题
 
