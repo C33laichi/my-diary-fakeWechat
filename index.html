@@ -175,9 +175,17 @@ input,textarea{font-family:inherit}
 .me-avatar{
   width:66px;height:66px;border-radius:8px;flex:none;margin-top:-22px;
   border:3px solid var(--card);background:#8E8E93;overflow:hidden;
-  box-shadow:0 2px 10px rgba(0,0,0,.15);
+  box-shadow:0 1px 3px rgba(0,0,0,.12);
 }
 .me-avatar img{width:100%;height:100%;object-fit:cover}
+/* 没设头像时的兜底：和日记卡片里的小头像同一套渐变 + 白字。
+   早先这里只有一句 background:#8E8E93，字母用了浏览器默认色（深灰），
+   浅灰底上一块深灰字，加上白描边和阴影，看着像"图片没加载出来"。 */
+.me-avatar .avatar-letter{
+  width:100%;height:100%;display:flex;align-items:center;justify-content:center;
+  color:#fff;font-size:24px;font-weight:600;letter-spacing:0;
+  background:linear-gradient(135deg,#4A7A9B,#3B5A73);
+}
 .me-info{flex:1;min-width:0;padding-top:4px}
 .me-name{font-size:17px;font-weight:600;color:var(--text-strong);line-height:1.3}
 .me-sign{font-size:13px;color:var(--sub);margin-top:4px;line-height:1.4;word-break:break-all}
@@ -204,8 +212,10 @@ input,textarea{font-family:inherit}
 
 /* 置顶：收起时只占一条横框（像微信那种一行提示条），左边图钉 + 篇数，
    点一下就地展开成几行，再点收起。不换页、不弹窗，也不把时间流顶下去。 */
-.pin-bar{padding:2px 14px 10px}
-.pin-box{background:var(--card);border-radius:12px;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+.pin-bar{padding:0 14px 10px}
+/* 去掉投影只留一道细边：它是个功能块，不是浮起来的卡片，
+   这样和上面那条更薄的备份提醒、下面那行筛选入口拉开层级，不会三张白卡排排坐 */
+.pin-box{background:var(--card);border-radius:12px;border:.5px solid var(--line)}
 .pin-head{
   display:flex;align-items:center;gap:7px;width:100%;height:44px;padding:0 12px;
   font-size:13px;color:var(--text);text-align:left;
@@ -227,23 +237,23 @@ input,textarea{font-family:inherit}
 }
 .pin-more:active{opacity:.55}
 
-/* 备份提醒：和置顶同一个观感（一条横框），因为它们是同一类东西 ——
-   都属于"顶上那一句提醒"，不该抢时间流的注意力。左边小箱子图标用暖色，
-   是个不刺眼的"注意一下"，不是错误红。 */
-.bk-bar{padding:2px 14px 10px}
+/* 备份提醒：一次性提示，不跟下面那条「置顶」抢分量 ——
+   做成一条 34px 的浅暖色窄条（无卡片阴影、无填充按钮），
+   一眼是"顺口提一句"，而不是又一张卡片。 */
+.bk-bar{padding:0 14px 8px}
 .bk-bar[hidden]{display:none}
 .bk-box{
-  display:flex;align-items:center;gap:8px;background:var(--card);border-radius:12px;
-  box-shadow:0 1px 2px rgba(0,0,0,.05);padding:0 4px 0 12px;min-height:46px;
+  display:flex;align-items:center;gap:7px;background:rgba(224,160,48,.10);
+  border-radius:10px;padding:0 2px 0 11px;min-height:34px;
 }
-.bk-ico{flex:none;width:16px;height:16px;color:#E0A030}
-.bk-txt{flex:1;min-width:0;font-size:13px;color:var(--text);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.bk-ico{flex:none;width:14px;height:14px;color:#E0A030}
+.bk-txt{flex:1;min-width:0;font-size:12.5px;color:var(--sub);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .bk-go{
-  flex:none;font-size:12.5px;color:#fff;background:var(--green);
-  padding:5px 11px;border-radius:13px;line-height:1.3;
+  flex:none;font-size:12.5px;color:var(--green);background:none;font-weight:500;
+  padding:6px 6px;border-radius:8px;line-height:1.3;
 }
-.bk-go:active{opacity:.75}
-.bk-x{flex:none;width:26px;height:26px;display:flex;align-items:center;justify-content:center;color:var(--sub);font-size:15px;line-height:1}
+.bk-go:active{opacity:.6}
+.bk-x{flex:none;width:24px;height:24px;display:flex;align-items:center;justify-content:center;color:var(--sub);font-size:14px;line-height:1}
 .bk-x:active{opacity:.55}
 /* ---------------- 日期筛选（时间线 / 相册共用） ----------------
    顶部只留一行入口：日历图标 + 当前范围（默认「全部」）+ 下箭头；筛选生效时多一枚叉号。
@@ -287,20 +297,28 @@ input,textarea{font-family:inherit}
 .cal-step[disabled]{opacity:.2;pointer-events:none}
 .cal-ym{
   flex:1;display:flex;align-items:center;justify-content:center;gap:4px;height:40px;
-  border:0;background:none;font-size:15.5px;font-weight:600;color:var(--text-strong);
-  -webkit-tap-highlight-color:transparent;font-variant-numeric:tabular-nums;
+  font-size:15.5px;font-weight:600;color:var(--text-strong);
+  font-variant-numeric:tabular-nums;
 }
-.cal-ym:active{opacity:.6}
-.cal-ym .cal-caret{display:flex;color:var(--sub);transition:transform .2s}
-.cal-ym.open .cal-caret{transform:rotate(180deg)}
-.cal-years{display:flex;flex-wrap:wrap;gap:8px;padding:0 16px 8px}
+/* 年份行：只在跨年（≥2 年有记录）时出现，摆在弹层标题正下方，做成一小排文字 tab。
+   位置试过三种：月份标题下面（像第二条工具栏，和月份标题抢戏，不行）、
+   点标题弹出浮层（一张卡片压在日期上，遮住半张月历，也不行）——
+   放在最上面当"年 → 月 → 日"的第一层，读起来最顺，也不动日历的位置。 */
+.cal-years{display:flex;justify-content:center;gap:16px;padding:0 14px 2px}
 .cal-years[hidden]{display:none}
 .cal-years button{
-  padding:6px 14px;border:0;border-radius:14px;background:var(--fill);
-  font-size:13px;color:var(--text);-webkit-tap-highlight-color:transparent;
+  position:relative;padding:2px 2px 7px;border:0;background:none;
+  font-size:13px;color:var(--sub);-webkit-tap-highlight-color:transparent;
 }
-.cal-years button:active{opacity:.7}
-.cal-years button.on{background:var(--green);color:#fff;font-weight:500}
+.cal-years button:active{opacity:.6}
+.cal-years button.on{color:var(--green);font-weight:600}
+.cal-years button.on::after{
+  content:'';position:absolute;left:0;right:0;bottom:1px;height:2px;
+  border-radius:2px;background:var(--green);
+}
+/* 年份已经在上面那排 tab 里了，标题就别再念一遍"2026年"，只留"12月" ——
+   一年的时候没有 tab，标题照旧写全年月。 */
+.cal-years:not([hidden]) + .cal-nav #calYmText .ym-yr{display:none}
 .cal-week{
   display:grid;grid-template-columns:repeat(7,1fr);padding:2px 12px 4px;
   font-size:11.5px;color:var(--sub);text-align:center;
@@ -502,10 +520,18 @@ input,textarea{font-family:inherit}
 /* ---------------- 发布页 ---------------- */
 .composer-body{flex:1;overflow-y:auto;padding:14px 14px calc(24px + var(--safe-b));background:var(--card)}
 #composerText{
-  width:100%;min-height:130px;max-height:46vh;border:0;outline:none;resize:none;
+  width:100%;min-height:88px;max-height:46vh;border:0;outline:none;resize:none;
   font-size:17px;line-height:1.55;color:var(--text);background:transparent;padding:0;
 }
 #composerText::placeholder{color:var(--sub)}
+/* 有图之后的「加图」入口：网格外的一枚小按钮，顺带写清还能加几张 */
+.add-more{
+  display:inline-flex;align-items:center;gap:5px;margin-top:10px;padding:6px 12px;
+  border:1px dashed var(--line);border-radius:8px;background:none;
+  font-size:13px;color:var(--sub);-webkit-tap-highlight-color:transparent;
+}
+.add-more:active{background:var(--fill)}
+.add-more[hidden]{display:none}
 .cgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:16px}
 .cgrid .cell{
   position:relative;aspect-ratio:1;border-radius:5px;overflow:hidden;background:var(--fill);
@@ -932,10 +958,12 @@ input,textarea{font-family:inherit}
 .cover-auto-bar.run{animation:coverAuto 1.8s linear forwards}
 @keyframes coverAuto{from{width:0}to{width:100%}}
 .cover-enter-hint{
-  margin:13px 0 0;font-size:12px;letter-spacing:1.2px;color:rgba(242,245,248,.4);
+  /* 这句压在中间调的渐变上，原来 40% 白几乎看不清；提到 72% 再补一层极淡阴影 */
+  margin:13px 0 0;font-size:12px;letter-spacing:1.2px;color:rgba(255,255,255,.72);
+  text-shadow:0 1px 2px rgba(0,0,0,.28);
   animation:coverHint 1.8s ease-in-out infinite;
 }
-@keyframes coverHint{0%,100%{opacity:.45}50%{opacity:.85}}
+@keyframes coverHint{0%,100%{opacity:.62}50%{opacity:1}}
 /* 整页可点：想快点进去就点一下，不需要精确命中某个按钮 */
 #screen-cover{cursor:default}
 #screen-cover .cover-tap{position:absolute;inset:0;z-index:1}
@@ -989,6 +1017,8 @@ input,textarea{font-family:inherit}
   transition:transform .16s,background .16s;
 }
 .fab:active{transform:scale(.93);background:var(--green-press)}
+/* 自带 display:flex，hidden 属性压不住，得显式关掉 */
+.fab[hidden]{display:none}
 
 /* 标签面板统一留出导航占位 */
 .screen.pane{padding-bottom:calc(50px + var(--safe-b))}
@@ -1018,7 +1048,6 @@ input,textarea{font-family:inherit}
 .desk-primary .dp-text{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px}
 .desk-primary .dp-text b{font-size:16.5px;font-weight:500;letter-spacing:.3px}
 .desk-primary .dp-text i{font-size:12.5px;font-style:normal;opacity:.82}
-.desk-primary .dp-arrow{flex:none;opacity:.75}
 
 .tiles{
   display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:14px;
@@ -1251,7 +1280,8 @@ input,textarea{font-family:inherit}
 .desk-actions{display:flex;gap:10px;align-items:stretch}
 .desk-actions .desk-primary{flex:1;min-width:0}
 .desk-bill{
-  width:92px;flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;
+  /* 92px 时和左边那张大绿卡比过于细长；加宽到 106，两块的分量接近了 */
+  width:106px;flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;
   border-radius:16px;background:var(--card);color:var(--ink);
   transition:transform .16s,background .16s;
 }
@@ -1318,7 +1348,14 @@ input,textarea{font-family:inherit}
 .bill-item .bi-amt{
   font-size:15px;color:var(--text-strong);font-variant-numeric:tabular-nums;flex:none;
 }
-.bill-empty{padding:56px 24px;text-align:center;color:var(--sub);font-size:13.5px;line-height:1.9}
+.bill-empty{padding:26px 24px 6px;text-align:center;color:var(--sub);font-size:13.5px;line-height:1.9}
+/* 空态里的主按钮：空的时候右上角那行小字太轻，给一个一眼能点的 */
+.bill-empty-go{
+  display:block;margin:0 auto;padding:11px 30px;border:0;border-radius:22px;
+  background:var(--green);color:#fff;font-size:14.5px;font-weight:500;
+  -webkit-tap-highlight-color:transparent;
+}
+.bill-empty-go:active{opacity:.8}
 
 /* ---- 记一笔：数字键盘优先，别弹系统键盘 ---- */
 .bpad-body{flex:1;display:flex;flex-direction:column;background:var(--bg);overflow:hidden}
@@ -1416,11 +1453,20 @@ input,textarea{font-family:inherit}
 }
 .bpad button:active{background:var(--fill)}
 .bpad button.fn{font-size:15px;color:var(--text)}
+/* 常用金额：四枚等宽小胶囊，点一下直接把金额填成那个数 */
+.bpad-quick{display:flex;gap:8px;padding:12px 20px 0}
+.bpad-quick button{
+  flex:1;height:34px;border:0;border-radius:9px;background:var(--card);
+  font-size:13px;color:var(--text);font-variant-numeric:tabular-nums;
+  -webkit-tap-highlight-color:transparent;
+}
+.bpad-quick button:active{background:var(--fill);transform:scale(.97)}
+.bpad-quick button.on{background:rgba(7,193,96,.12);color:var(--green);font-weight:500}
 
 @media (min-width:900px){
   .bill-inner{padding:30px 34px 40px}
   .desk-actions .desk-primary{margin-bottom:0}
-  .desk-bill{width:104px}
+  /* 「记一笔」不再单独给宽屏尺寸：基础样式已经是 106px，这里再写一遍只会两边走歪 */
 }
 /* 矮屏（iPhone SE 这类 568pt 高）：键盘和分类都要让一让，否则备注框会被挤没 */
 @media (max-height:660px){
@@ -1604,10 +1650,7 @@ input,textarea{font-family:inherit}
           </span>
           <span class="dp-text">
             <b>写点什么</b>
-            <i>记录此刻的想法，最多可附 9 张图片</i>
-          </span>
-          <span class="dp-arrow">
-            <svg width="9" height="15" viewBox="0 0 9 15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 1.5 7 7.5l-5.5 6"/></svg>
+            <i>记录此刻的想法</i>
           </span>
         </button>
         <button class="desk-bill" id="deskBill" aria-label="记一笔">
@@ -1762,6 +1805,12 @@ input,textarea{font-family:inherit}
         <div class="mood-opts" id="moodOpts"></div>
       </div>
       <div class="cgrid" id="composerGrid"></div>
+      <!-- 图多起来之后「+」不再塞进九宫格：3 张图正好占满一行时，
+           它会掉到第二行孤零零站一个方块。改成网格下方一枚小按钮。 -->
+      <button class="add-more" id="btnAddMore" type="button" hidden>
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5.5v13M5.5 12h13"/></svg>
+        <span id="btnAddMoreText">加图</span>
+      </button>
       <div class="audio-block">
         <button class="audio-add" id="btnRecord" type="button">
           <span class="rec-dot" style="background:var(--green)"></span>
@@ -1816,14 +1865,16 @@ input,textarea{font-family:inherit}
 
       <div class="set-group-title">隐私（仅本人可见）</div>
       <div class="set-group">
+        <!-- 只有一个入口：开关。开着的时候下面才多出「修改密码」和「关闭密码」两条从属行，
+             不再单摆一条「打开密码」——和开关同名同义，两个入口摆一起最容易点错。 -->
         <button class="set-row" id="setLock">
           <span class="set-label">打开时验证密码</span>
           <span class="set-value" id="pinSwitchHint"></span>
           <span class="switch" id="switchLock"><i></i></span>
         </button>
-        <button class="set-row" id="setChangePin">
-          <span class="set-label" id="pinRowLabel">设置密码</span>
-          <span class="set-value" id="pinStateText">未设置</span>
+        <button class="set-row" id="setChangePin" hidden>
+          <span class="set-label" id="pinRowLabel">修改密码</span>
+          <span class="set-value" id="pinStateText"></span>
           <svg class="set-arrow" width="9" height="15" viewBox="0 0 9 15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M1.5 1.5 7 7.5l-5.5 6"/></svg>
         </button>
         <button class="set-row danger" id="setClosePin" hidden>
@@ -1978,6 +2029,13 @@ input,textarea{font-family:inherit}
       </div>
       <div class="bpad-cats" id="billCatPick"></div>
       <input id="billNote" class="bpad-note" type="text" placeholder="备注（可选）" maxlength="30" autocomplete="off">
+      <!-- 常用金额：把备注和键盘之间那片空白用起来，早餐、烟钱这类常见数一按到位 -->
+      <div class="bpad-quick" id="billQuick">
+        <button type="button" data-quick="1000">¥10</button>
+        <button type="button" data-quick="2000">¥20</button>
+        <button type="button" data-quick="5000">¥50</button>
+        <button type="button" data-quick="10000">¥100</button>
+      </div>
       <div class="bpad-hint" id="billHint"></div>
       <div class="bpad" id="billPad">
         <button data-bk="1">1</button><button data-bk="2">2</button><button data-bk="3">3</button>
@@ -2104,21 +2162,18 @@ input,textarea{font-family:inherit}
         <button class="dp-cancel" id="calCancel">取消</button>
         <span class="dp-title">按日期筛选</span>
       </div>
+      <div class="cal-years" id="calYears" hidden></div>
       <div class="cal-nav">
         <button class="cal-step" id="calPrev" aria-label="更早的月份">
           <svg width="9" height="15" viewBox="0 0 9 15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 1.2L1.7 7.5l5.8 6.3"/></svg>
         </button>
-        <button class="cal-ym" id="calYm">
+        <div class="cal-ym" id="calYm">
           <span id="calYmText">2026年12月</span>
-          <span class="cal-caret">
-            <svg width="10" height="6" viewBox="0 0 10 6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M1 1l4 4 4-4"/></svg>
-          </span>
-        </button>
+        </div>
         <button class="cal-step" id="calNext" aria-label="更晚的月份">
           <svg width="9" height="15" viewBox="0 0 9 15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 1.2L7.3 7.5 1.5 13.8"/></svg>
         </button>
       </div>
-      <div class="cal-years" id="calYears" hidden></div>
       <div class="cal-week"><span>日</span><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span></div>
       <div class="cal-grid" id="calGrid"></div>
       <div class="cal-foot">
@@ -2719,6 +2774,11 @@ var TimeFmt = {
     var d = new Date(ts);
     return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) +
       ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+  },
+  /** 只有时分：时间线上的条目已经按天分好组，日期写一次就够了 */
+  hm: function (ts) {
+    var d = new Date(ts);
+    return pad2(d.getHours()) + ':' + pad2(d.getMinutes());
   },
   /** 用于「今天/昨天」之外的日期分组比较 */
   dayKey: function (ts) {
@@ -3694,6 +3754,10 @@ function switchTab(name, via) {
   if (name === 'home') renderDesktop();
   if (name === 'gallery') renderGallery();
   if (name === 'mine') renderSettings();
+  // 悬浮「写日记」按钮：「我的」整页都是设置项，它右下角正好压着「启动时显示封面页」的开关
+  // 和「封面背景图」的值 —— 在那一页收起，既不挡也不误触；其余页保留。
+  var fab = $('#fabWrite');
+  if (fab) fab.hidden = (name === 'mine');
   // 时间线刚变可见时才量得出正文行数（隐藏状态下 getClientRects 是空的）。
   // boot 里的 renderTimeline 跑在切换标签之前，所以这次补测是必须的，不是兜底。
   if (name === 'timeline') syncPostFold($('#timeline'));
@@ -3722,16 +3786,17 @@ function renderProfile() {
   $('#setSignValue').textContent = m.sign || '写句话给未来的自己';
   $('#setSignValue').classList.toggle('placeholder', !m.sign);
   /**
-   * 密码区的两个"行标题"，只看**开关**（pinEnabled）。
-   * 用户的原话：「未打开密码时显示"打开密码"，打开之后显示"修改密码"；
-   * "关闭密码"也要在打开密码后才显示，关闭之后就没有」。
-   *
-   * 所以把"设过密码但开关关着"（pinHash 有值、pinEnabled=false）也算作"没打开"：
-   * 那种状态下不摆"修改密码"，而是给「打开密码」—— 点一下输一次原密码就开回来。
+   * 密码区只留**一个入口**：那条开关。
+   * 以前开关下面还单摆一行「打开密码 / 修改密码」，两行读起来几乎一样，
+   * 用户明确说"措辞太近"。现在：
+   *   · 开关关着 → 只有开关这一行，点它就能设密码 / 验一次开回来
+   *   · 开关开着 → 下面才多出「修改密码」和「关闭密码」两条从属行
+   * 所以「修改密码」这一行的显隐只看 pinOn，标签也固定，不再随状态改名。
    */
   var pinOn = !!(m.pinEnabled && m.pinHash);
-  $('#pinRowLabel').textContent = pinOn ? '修改密码' : '打开密码';
-  $('#pinStateText').textContent = pinOn ? '已设置' : '未设置';
+  $('#setChangePin').hidden = !pinOn;
+  $('#pinRowLabel').textContent = '修改密码';
+  $('#pinStateText').textContent = '';
   $('#switchLock').classList.toggle('on', pinOn);
   // 封面开关 + 其下自定义组：只有开启「启动时显示封面页」才展示背景图/遮罩/标题设置
   var coverOn = m.showCover !== false;
@@ -3938,7 +4003,7 @@ function renderTimebar(host, idx, f, unit) {
  * 结果统一回传一个完整的 {y,m,d}，不再靠"逐级下钻 + 隐含层级"推条件 ——
  * 早先那套在"只有一年数据"时容易留下一个界面上无从取消的年份条件。
  */
-var CAL = { y: 0, m: 0, ctx: null, onPick: null, yearOpen: false };
+var CAL = { y: 0, m: 0, ctx: null, onPick: null };
 
 /** 所有「有记录的年月」，新 → 旧 */
 function calMonths(idx) {
@@ -3972,7 +4037,7 @@ function openCalendar(ctx, onPick) {
   if (ctx.f && ctx.f.y != null && ctx.f.m != null) cur = { y: ctx.f.y, m: ctx.f.m };
   if (!cur && months.length) cur = months[0];          // 默认落在最近写过的那个月
   if (!cur) { var n = new Date(); cur = { y: n.getFullYear(), m: n.getMonth() + 1 }; }
-  CAL.y = cur.y; CAL.m = cur.m; CAL.ctx = ctx; CAL.onPick = onPick; CAL.yearOpen = false;
+  CAL.y = cur.y; CAL.m = cur.m; CAL.ctx = ctx; CAL.onPick = onPick;
   paintCalendar();
   $('#actionSheet').style.display = 'none';
   $('#dialog').style.display = 'none';
@@ -3984,7 +4049,7 @@ function openCalendar(ctx, onPick) {
 function paintCalendar() {
   var idx = CAL.ctx.idx, f = CAL.ctx.f || {};
   var y = CAL.y, m = CAL.m;
-  $('#calYmText').textContent = y + '年' + m + '月';
+  $('#calYmText').innerHTML = '<span class="ym-yr">' + y + '年</span>' + m + '月';
 
   var months = calMonths(idx);
   var pos = calFindPos(months, y, m);
@@ -3992,10 +4057,10 @@ function paintCalendar() {
   $('#calPrev').disabled = !(pos >= 0 && pos + 1 < months.length);
   $('#calNext').disabled = !(pos > 0);
 
-  // 年份列表：跨 ≥2 年才有分支；只有一年时连箭头都不摆（点了也是同一年）
+  // 年份行：跨 ≥2 年才出现，直接列出（点的就是切到那一年），不折叠
   var yl = $('#calYears');
   if (idx.order.length >= 2) {
-    yl.hidden = !CAL.yearOpen;
+    yl.hidden = false;
     yl.innerHTML = idx.order.map(function (yy) {
       var n = 0;
       Object.keys(idx.years[yy]).forEach(function (mm) { n += idx.years[yy][mm].total; });
@@ -4005,9 +4070,7 @@ function paintCalendar() {
   } else {
     yl.hidden = true;
     yl.innerHTML = '';
-    CAL.yearOpen = false;
   }
-  $('#calYm').classList.toggle('open', !yl.hidden);
 
   // 网格：日 → 六，前面用空格子补足当月 1 号是周几
   var bucket = (idx.years[y] || {})[m] || null;
@@ -4175,7 +4238,7 @@ function buildPostCard(e) {
       audioHtml +
       '<div class="post-foot">' +
         '<span class="post-time" title="' + TimeFmt.full(e.createdAt) + '">' +
-          TimeFmt.rel(e.createdAt) + (e.updatedAt ? '（已编辑）' : '') + '</span>' +
+          TimeFmt.hm(e.createdAt) + (e.updatedAt ? '（已编辑）' : '') + '</span>' +
         '<span class="post-lock">' +
           '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">' +
             '<rect x="4" y="10.5" width="16" height="10.5" rx="2.6"/><path d="M8 10.5V7.6a4 4 0 0 1 8 0v2.9"/></svg>' +
@@ -5046,7 +5109,7 @@ function billStatSection() {
       '<div class="stat-card"><div class="stat-num">¥' + fenText(agg.avg) + '</div><div class="stat-cap">日均</div></div>' +
     '</div>' +
     '<div class="chart-card">' +
-      '<div class="chart-title">本月每日支出<span>最高 ¥' + fenText(maxD) + ' · 共 ' + agg.count + ' 笔</span></div>' +
+      '<div class="chart-title">本月每日支出<span>单日最高 ¥' + fenText(maxD) + ' · 一共 ' + agg.count + ' 笔</span></div>' +
       '<div class="bars bars-day">' + bars + '</div>' +
     '</div>' +
     '<div class="stat-rows">' +
@@ -5076,7 +5139,12 @@ function renderBills() {
     '</div>';
 
   if (!(State.bills || []).length) {
-    inner.innerHTML = html + '<div class="bill-empty">还没有账目。<br>点右上角「记一笔」，记下今天的花销。</div>';
+    // 空态：提示紧贴在金额卡下面，再给一个真正能点的入口。
+    // 早先这行字垂直居中漂在半空，而唯一的入口是右上角一行小字，看着像"这页坏了"。
+    inner.innerHTML = html +
+      '<div class="bill-empty">还没有账目。' +
+        '记下今天的花销，这里就会按月汇成柱状图。</div>' +
+      '<button class="bill-empty-go" id="billEmptyGo" type="button">记一笔</button>';
     return;
   }
 
@@ -5147,6 +5215,11 @@ function refreshBillPad() {
   el.textContent = State.billInput || '0';
   el.classList.toggle('dim', !State.billInput);
   $('#btnBillSave').disabled = !(billInputFen() > 0);
+  // 金额正好等于某个常用数，就把那枚胶囊点亮，让人知道这一按生效了
+  var q = billInputFen();
+  $$('#billQuick [data-quick]').forEach(function (b) {
+    b.classList.toggle('on', Number(b.getAttribute('data-quick')) === q);
+  });
   $$('#billCatPick .bpad-cat').forEach(function (b) {
     b.classList.toggle('on', b.getAttribute('data-cat') === State.billCat);
   });
@@ -5172,6 +5245,7 @@ function renderBillCatPick() {
 function openBillEditor(bill) {
   State.editingBillId = bill ? bill.id : null;
   State.billInput = bill ? String((bill.amountFen || 0) / 100) : '';
+  State.billFresh = !!bill;   // 编辑旧账时直接敲数字＝重填金额，不用先删掉原值
   State.billCat = bill ? bill.cat : (Meta.data.lastBillCat || 'food');
   // 记在哪天：改已有账目就落在原日期上，新建默认今天
   State.billDay = bill ? dayStart(bill.at) : dayStart(Date.now());
@@ -5188,6 +5262,11 @@ function openBillEditor(bill) {
 
 function billKeydown(k) {
   var v = State.billInput;
+  // 刚点过常用金额：再敲数字就是重新开始，而不是接着往后拼（"20" + 5 不该变成 205）
+  if (State.billFresh) {
+    State.billFresh = false;
+    if (k !== 'del' && k !== '.') v = '';
+  }
   if (k === 'del') {
     State.billInput = v.slice(0, -1);
   } else if (k === '.') {
@@ -5243,6 +5322,7 @@ function saveBillFromEditor() {
 }
 function renderBillPadReset() {
   State.billInput = '';
+  State.billFresh = false;
   State.editingBillId = null;
 }
 
@@ -5513,8 +5593,17 @@ function renderStats() {
   // 那根柱子就等于没画。篇数只作为副标题里的一个注脚。
   // 用「近 12 个月」滚动窗口而不是当前自然年：跨年后上一年 12 月的数据仍能看到，
   // 不会一进新年就变成一片空柱。
+  // 窗口跟着实际数据收紧（最多 12 个月、最少 3 个月）：只有一两个月的数据时，
+  // 硬摆 12 根柱会剩一排空柱、左边一大片留白，看着像图没画出来。
+  var spanM = 12;
+  if (list.length) {
+    var firstTs = list.reduce(function (a, e) { return Math.min(a, e.createdAt); }, Infinity);
+    var firstD = new Date(firstTs);
+    var spanRaw = (now.getFullYear() - firstD.getFullYear()) * 12 + (now.getMonth() - firstD.getMonth()) + 1;
+    spanM = Math.min(12, Math.max(3, spanRaw));
+  }
   var monthBins = [];   // { y, m, chars, n } 按时间从旧到新
-  for (var mi = 11; mi >= 0; mi--) {
+  for (var mi = spanM - 1; mi >= 0; mi--) {
     var mm = new Date(now.getFullYear(), now.getMonth() - mi, 1);
     monthBins.push({ y: mm.getFullYear(), m: mm.getMonth(), chars: 0, n: 0 });
   }
@@ -5726,7 +5815,7 @@ function renderStats() {
     '<div class="stat-sec">' +
       statHead('节奏', '什么时候写') +
       '<div class="chart-card">' +
-        '<div class="chart-title">近 12 个月月度字数<span>最高 ' + max + ' 字 · 共 ' +
+        '<div class="chart-title">近 ' + spanM + ' 个月月度字数<span>单月最高 ' + max + ' 字 · 一共 ' +
           monthsN.reduce(function (a, b) { return a + b; }, 0) + ' 篇</span></div>' +
         '<div class="bars bars-month">' + months.map(function (n, i) {
           var h = Math.round(n / max * 100);
@@ -6310,7 +6399,7 @@ function openSheet(items) {
  * 导出路径先按平台给静态兜底，原生端再用 Filesystem.getUri() 取真实目录校正。
  */
 /* 网页兜底版本：原生包以 App.getInfo() 读到的 versionName 为准，这里只是读不到插件时的退路 */
-var APP_FALLBACK_VERSION = '2.16.0';
+var APP_FALLBACK_VERSION = '2.17.0';
 /* 构建日期：打包当天由打包脚本固化进此常量，不是打开「关于」弹窗当天 */
 var APP_BUILD_DATE = '2026-12-16';
 
@@ -7237,11 +7326,22 @@ function renderComposerGrid() {
       '</button></div>';
   }).join('');
   if (imgs.length < 9) {
-    html += '<button class="cell add" id="btnAddImage">' +
-      '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">' +
-      '<path d="M12 5.5v13M5.5 12h13"/></svg></button>';
+    // 一张图都没有时，格子里那个虚线「+」是唯一入口，留着最好认；
+    // 一旦有图就把「+」挪到网格下面的小按钮上 —— 3 / 6 张整行排满时
+    // 它不会再被挤到第二行，孤零零站一个方块。
+    if (!imgs.length) {
+      html += '<button class="cell add" id="btnAddImage">' +
+        '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">' +
+        '<path d="M12 5.5v13M5.5 12h13"/></svg></button>';
+    }
   }
   grid.innerHTML = html;
+  var more = $('#btnAddMore');
+  if (more) {
+    more.hidden = !imgs.length || imgs.length >= 9;
+    var mt = $('#btnAddMoreText');
+    if (mt) mt.textContent = '加图 ' + imgs.length + '/9';
+  }
   updatePublishState();
 }
 /** 语音草稿区：一行一段，可试听、可删；录制中按钮变成红色「停止」 */
@@ -8226,13 +8326,13 @@ function askClosePin() {
   });
 }
 /**
- * 密码行（「打开密码」/「修改密码」）的入口。标签只有两种、动作也是：
+ * 密码入口。现在只有两个调用点，都指向同一套动作：
  *
- *   · 开关**开着** → 行写「修改密码」→ 先验旧密码（askChangePin 的 changePin 牌照），
- *     通过后进设置流程换新密码。不先验，等于"拿到手机的人第一件事就是改密码"。
- *   · 开关**关着** → 行写「打开密码」→ 分两种：
+ *   · 开关（「打开时验证密码」）关着时点它 → 开关的 handler 直接转到这里：
  *       - 有密码（之前关过）→ 输一次原密码直接开回来，不必重设（enableLock 牌照）
  *       - 没密码（从没设过）→ 进设置流程设一个（可随时「暂不设置」）
+ *   · 「修改密码」行（开关开着时才出现）→ 先验旧密码（changePin 牌照），
+ *     通过后进设置流程换新密码。不先验，等于"拿到手机的人第一件事就是改密码"。
  */
 function askChangePin() {
   var m = Meta.data;
@@ -8516,6 +8616,10 @@ function bindEvents() {
   });
   $('#btnBillsBack').addEventListener('click', function () { hideScreen('#screen-bills'); });
   $('#btnBillsAdd').addEventListener('click', function () { openBillEditor(null); });
+  // 空态里那枚主按钮是重新渲染出来的节点，得用事件委托，直接 bind 会失效
+  $('#billInner').addEventListener('click', function (ev) {
+    if (ev.target.closest('#billEmptyGo')) openBillEditor(null);
+  });
   $('#btnBillCancel').addEventListener('click', function () { hideScreen('#screen-billedit'); });
   $('#btnBillSave').addEventListener('click', saveBillFromEditor);
   $('#billCatPick').addEventListener('click', function (ev) {
@@ -8529,6 +8633,16 @@ function bindEvents() {
     var b = ev.target.closest('[data-bk]');
     if (!b) return;
     billKeydown(b.getAttribute('data-bk'));
+  });
+  // 常用金额：直接覆盖成那个数（不是追加），连点两下就是换一个数
+  $('#billQuick').addEventListener('click', function (ev) {
+    var b = ev.target.closest('[data-quick]');
+    if (!b) return;
+    var fen = Number(b.getAttribute('data-quick'));
+    if (!(fen > 0)) return;
+    State.billInput = String(fen / 100);
+    State.billFresh = true;
+    refreshBillPad();
   });
   $('#billNote').addEventListener('keydown', function (ev) {
     if (ev.key === 'Enter') { ev.preventDefault(); this.blur(); }
@@ -8630,11 +8744,6 @@ function bindEvents() {
   $('#calMonth').addEventListener('click', function () {
     calPick({ y: CAL.y, m: CAL.m, d: null });
   });
-  $('#calYm').addEventListener('click', function () {
-    if (!CAL.ctx || CAL.ctx.idx.order.length < 2) return;   // 只有一年：没有可展的年份
-    CAL.yearOpen = !CAL.yearOpen;
-    paintCalendar();
-  });
   $('#calYears').addEventListener('click', function (ev) {
     var b = ev.target.closest('[data-cal-year]');
     if (!b || !CAL.ctx) return;
@@ -8643,7 +8752,6 @@ function bindEvents() {
     // 这一年写过同一个月份就留在那一月，否则落到该年最近写过的那一个月
     if (!months.some(function (x) { return x.m === CAL.m; }) && months.length) CAL.m = months[0].m;
     CAL.y = yy;
-    CAL.yearOpen = false;
     paintCalendar();
   });
 
@@ -8797,6 +8905,7 @@ function bindEvents() {
     });
   });
   $('#composerText').addEventListener('input', function () { autoGrow(); updateCounter(); updatePublishState(); Draft.schedule(); });
+  $('#btnAddMore').addEventListener('click', function () { pickImages(); });
   $('#composerGrid').addEventListener('click', function (ev) {
     if (ev.target.closest('#btnAddImage')) { pickImages(); return; }
     var del = ev.target.closest('[data-del]');
@@ -9062,8 +9171,8 @@ function bindEvents() {
       });
       return;
     }
-    // 开关是关的：点一下就是想打开 —— 动作与「打开密码」行完全一样，
-    // 直接复用 askChangePin，免得两条路各写一遍、哪天改歪一条。
+    // 开关是关的：点一下就是想打开 —— 设密码和"验一次开回来"都在这条路上，
+    // 复用 askChangePin，免得两条路各写一遍、哪天改歪一条。
     askChangePin();
   });
   // 「打开密码」/「修改密码」：同一个入口，标签与动作由开关状态决定（见 askChangePin）

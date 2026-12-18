@@ -284,7 +284,8 @@ try {
     (await cdp.evalJs(`document.querySelector('#tabbar .tab[data-tab="home"] span').textContent`)).trim() === '首页');
   check('密码默认未开启（pinEnabled=false）', await cdp.evalJs(`!window.__diary__.Meta.data.pinEnabled`));
   check('密码默认为空（pinHash 为空）', await cdp.evalJs(`!window.__diary__.Meta.data.pinHash`));
-  check('入口右侧状态显示「未设置」', (await cdp.evalJs(`document.getElementById('pinStateText').textContent`)) === '未设置');
+  check('密码区只有开关一个入口（未设置时不摆「修改密码」行）',
+    await cdp.evalJs(`getComputedStyle(document.getElementById('setChangePin')).display === 'none'`));
   check('开关默认关闭', !await cdp.evalJs(`document.getElementById('switchLock').classList.contains('on')`));
   check('说明文案点明密码是可选功能', /可选功能/.test(await cdp.evalJs(`document.getElementById('lockNote').textContent`)));
   await cdp.shot('11-lock-optional.png');
@@ -419,7 +420,7 @@ try {
   check('正文渲染行数不少于输入行数（换行真的生效了）', tlText.rows >= 2, `${tlText.rows} 行`);
   check('正文容器不再叠 pre-wrap（否则行距翻倍）', tlText.ws === 'normal', tlText.ws);
   const timeText = await cdp.evalJs(`document.querySelector('#timeline .post-time').textContent`);
-  check('显示发布时间', /刚刚|今天|月|年/.test(timeText), `time="${timeText}"`);
+  check('显示发布时间（只写时分，日期已在分组标题里）', /^\d{2}:\d{2}/.test(timeText), `time="${timeText}"`);
   check('时间带完整时间戳', /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(await cdp.evalJs(`document.querySelector('#timeline .post-time').getAttribute('title')`)));
   check('卡片标注「仅自己可见」', /仅自己可见/.test(await cdp.evalJs(`document.querySelector('#timeline .post-foot').textContent`)));
   check('无点赞/评论等社交元素', !/点赞|评论/.test(await cdp.evalJs(`document.querySelector('#timeline .post').textContent`)));
@@ -671,7 +672,8 @@ try {
     st.cards.length === 3 && st.cards[0] === '1篇' && st.cards[1] === '1张' && st.cards[2] === '1天', st.cards.join(' | '));
   // 第四段「记账」是随账目功能加的：日记统计和账目统计共用这一页，不再单开 tab
   check('分四段：概况 / 节奏 / 内容 / 记账', st.sections.join('/') === '概况/节奏/内容/记账', st.sections.join('/'));
-  check('月度柱状图 12 根（近 12 个月）', st.bars === 12);
+  // 窗口跟着数据收紧：只有本月一两篇时最少 3 根，不再硬摆 12 根空柱
+  check('月度柱状图按数据收紧（最少 3 根，最多 12 根）', st.bars >= 3 && st.bars <= 12, `${st.bars} 根`);
   check('有记录的月份被点亮', st.filled === 1);
   // ★ 写作热力图：按整年铺开，周数随该年周一/周日边界浮动（52~54 周），每周 7 天；
   // 未来日期/跨年补位是透明占位格（.heat-ph），和可点格子（.heat-c）合计仍是每周 7 格
@@ -826,7 +828,9 @@ try {
   console.log('\n[12] 密码为可选：可在设置里自行添加');
   await cdp.clickSel('#tabbar .tab[data-tab="mine"]');
   await sleep(600);
-  await cdp.clickSel('#setChangePin');            // 未设置时该行标题是「设置密码」
+  check('未设置密码时不摆「修改密码」行（密码区只留开关一个入口）',
+    await cdp.evalJs(`getComputedStyle(document.getElementById('setChangePin')).display === 'none'`));
+  await cdp.clickSel('#setLock');                 // 唯一入口：开关
   await sleep(800);
   check('从设置进入设置密码流程', await cdp.evalJs(`document.getElementById('screen-lock').classList.contains('show')`));
   check('锁屏标题为「设置 6 位数字密码」',
@@ -857,11 +861,12 @@ try {
   check('锁屏已关闭回到设置页',
     !await cdp.evalJs(`document.getElementById('screen-lock').classList.contains('show')`)
     && await cdp.evalJs(`document.getElementById('screen-settings').classList.contains('active')`));
-  check('开关点亮、状态为「已设置」',
+  check('开关点亮、提示为「已开启」',
     await cdp.evalJs(`document.getElementById('switchLock').classList.contains('on')`)
-    && (await cdp.evalJs(`document.getElementById('pinStateText').textContent`)) === '已设置');
-  check('行标题变为「修改密码」',
-    (await cdp.evalJs(`document.getElementById('pinRowLabel').textContent`)) === '修改密码');
+    && (await cdp.evalJs(`document.getElementById('pinSwitchHint').textContent`)) === '已开启');
+  check('开启后「修改密码」行才出现',
+    (await cdp.evalJs(`document.getElementById('pinRowLabel').textContent`)) === '修改密码'
+    && await cdp.evalJs(`getComputedStyle(document.getElementById('setChangePin')).display !== 'none'`));
 
   console.log('\n[13] 刷新后持久化 + 重新上锁');
   await boot(PIN);
@@ -901,7 +906,9 @@ try {
   await cdp.setFiles('#filePicker', manyImgs);
   await sleep(4200);
   check('9 张图片全部进入草稿', await cdp.evalJs(`document.querySelectorAll('#composerGrid .cell img').length`) === 9);
-  check('满 9 张后隐藏「+」', await cdp.evalJs(`!document.getElementById('btnAddImage')`));
+  check('满 9 张后隐藏加图入口',
+    await cdp.evalJs(`(() => { const b = document.getElementById('btnAddMore');
+      return !document.getElementById('btnAddImage') && b.hidden === true; })()`));
   await cdp.clickSel('#btnPublish');
   await sleep(2600);
   const grid = await cdp.evalJs(`(() => { const g = document.querySelector('#timeline .pgrid');
@@ -951,6 +958,10 @@ try {
   await cdp.clickSel('#tabbar .tab[data-tab="mine"]');
   await sleep(600);
   check('我的面板打开', await cdp.evalJs(`document.getElementById('screen-settings').classList.contains('active')`));
+  // 「我的」整页是设置项，右下角的写日记悬浮球会压住「启动时显示封面页」的开关，这里必须收起
+  check('「我的」页收起写日记悬浮球（不压设置开关）',
+    await cdp.evalJs(`(() => { const f = document.getElementById('fabWrite');
+      return getComputedStyle(f).display === 'none' && f.hidden === true; })()`));
   await cdp.clickSel('#setTheme');
   await sleep(400);
   check('切到深色模式', await cdp.evalJs(`document.getElementById('app').getAttribute('data-theme')`) === 'dark');
@@ -1018,15 +1029,13 @@ try {
   // 微信式语义：关闭密码 = 密码本体一起删掉（不再是"留着以后好开回来"）
   check('密码本体被清空（真的删掉了，不是只关开关）',
     !await cdp.evalJs(`!!window.__diary__.Meta.data.pinHash`));
-  // ★ 界面上要"看得见关掉了"：状态文字与开关必须同步，不能一个已关一个还写已设置
-  check('设置页状态显示「未设置」（不再是含糊的"已设置，未开启"）',
-    (await cdp.evalJs(`document.getElementById('pinStateText').textContent`)) === '未设置',
-    await cdp.evalJs(`document.getElementById('pinStateText').textContent`));
-  check('开关熄灭', !await cdp.evalJs(`document.getElementById('switchLock').classList.contains('on')`));
+  // ★ 界面上要"看得见关掉了"：开关必须同步，不能还亮着
+  check('开关熄灭（密码真的不在了）',
+    !await cdp.evalJs(`document.getElementById('switchLock').classList.contains('on')`));
   check('「关闭密码」行随之消失（没密码可关）',
     await cdp.evalJs(`getComputedStyle(document.getElementById('setClosePin')).display === 'none'`));
-  check('入口回到「打开密码」（密码已删，点它去设一个新的）',
-    (await cdp.evalJs(`document.getElementById('pinRowLabel').textContent`)) === '打开密码');
+  check('「修改密码」行也随之收起（密码区只剩开关，不再多一个入口）',
+    await cdp.evalJs(`getComputedStyle(document.getElementById('setChangePin')).display === 'none'`));
   // 关掉之后这个锁屏就不该再打扰人：刷新后不进锁屏
   await cdp.send('Page.navigate', { url: BASE + '?t=' + Date.now() });
   await sleep(3400);
@@ -1037,7 +1046,7 @@ try {
   // 关掉之后还能重新设一个：功能没被搞死
   await cdp.clickSel('#tabbar .tab[data-tab="mine"]');
   await sleep(700);
-  await cdp.clickSel('#setChangePin');
+  await cdp.clickSel('#setLock');                 // 密码已删，开关就是"设一个新的"入口
   await sleep(700);
   check('关闭后重设：直接进设置流程（密码已删，不需要先验证）',
     /设置 6 位数字密码/.test(await cdp.evalJs(`document.getElementById('lockTitle').textContent`)));
@@ -1046,10 +1055,10 @@ try {
   for (const k of PIN) await cdp.clickSel(`.keypad button[data-k="${k}"]`);
   await sleep(1200);
   check('重设成功、验证重新开启', await cdp.evalJs(`window.__diary__.Meta.data.pinEnabled`));
-  check('状态回到「已设置」',
-    (await cdp.evalJs(`document.getElementById('pinStateText').textContent`)) === '已设置');
-  check('开关旁的提示同步回「已开启」',
+  check('提示回到「已开启」',
     (await cdp.evalJs(`document.getElementById('pinSwitchHint').textContent`)) === '已开启');
+  check('「修改密码」行重新出现', await cdp.evalJs(
+    `getComputedStyle(document.getElementById('setChangePin')).display !== 'none'`));
 
   /* 「打开时验证密码」开关只负责开关验证，不动密码本体；而且要求先输密码 */
   await cdp.clickSel('#setLock');
@@ -1067,29 +1076,28 @@ try {
   await sleep(1000);
   check('关掉开关：验证停止但密码仍在', !await cdp.evalJs(`window.__diary__.Meta.data.pinEnabled`)
     && await cdp.evalJs(`!!window.__diary__.Meta.data.pinHash`));
-  check('状态与开关同步为「未设置」',
-    (await cdp.evalJs(`document.getElementById('pinStateText').textContent`)) === '未设置'
-    && !await cdp.evalJs(`document.getElementById('switchLock').classList.contains('on')`));
+  check('开关熄灭（验证停止，只是密码还在）',
+    !await cdp.evalJs(`document.getElementById('switchLock').classList.contains('on')`));
   check('开关旁注明密码仍保留、可再开启（否则会以为要重设）',
     /已关闭.*密码保留/.test(await cdp.evalJs(`document.getElementById('pinSwitchHint').textContent`)),
     await cdp.evalJs(`document.getElementById('pinSwitchHint').textContent`));
-  // ★ 按用户要求：只要密码开关是关着的，就不摆「关闭密码」、标签也回到「打开密码」。
+  // ★ 按用户要求：只要密码开关是关着的，就不摆「关闭密码」、也不摆「修改密码」。
   //   密码本体确实还在（没被删），但界面上呈现的就是"未打开"这一种状态 —— 开关、
   //   状态文字、行标签、有没有那条危险色行，四者必须完全一致。
   check('开关关掉后不再摆「关闭密码」（没打开就没得关）',
     await cdp.evalJs(`getComputedStyle(document.getElementById('setClosePin')).display === 'none'`));
-  check('标签回到「打开密码」（而不是「修改密码」）',
-    (await cdp.evalJs(`document.getElementById('pinRowLabel').textContent`)) === '打开密码');
-  // 「打开密码」这条行必须真能把密码开回来，且不必重设
-  await cdp.clickSel('#setChangePin');
+  check('开关关掉后「修改密码」行收起（密码区只剩开关）',
+    await cdp.evalJs(`getComputedStyle(document.getElementById('setChangePin')).display === 'none'`));
+  // 再点开关必须真能把密码开回来，且不必重设
+  await cdp.clickSel('#setLock');
   await sleep(700);
-  check('点「打开密码」是验一次原密码就开回来，不用重设',
+  check('点开关是验一次原密码就开回来，不用重设',
     await cdp.evalJs(`document.getElementById('screen-lock').classList.contains('show')`)
     && /验证后开启密码验证/.test(await cdp.evalJs(`document.getElementById('lockSub').textContent.trim()`)));
   await cdp.clickSel('#lockCancel');
   await sleep(500);
-  check('取消后仍是「打开密码」、密码仍在',
-    (await cdp.evalJs(`document.getElementById('pinRowLabel').textContent`)) === '打开密码'
+  check('取消后开关仍关着、密码仍在',
+    await cdp.evalJs(`getComputedStyle(document.getElementById('setChangePin')).display === 'none'`)
     && await cdp.evalJs(`!!window.__diary__.Meta.data.pinHash`));
   await cdp.send('Page.navigate', { url: BASE + '?t=' + Date.now() });
   await sleep(3400);
@@ -1108,9 +1116,7 @@ try {
   for (const k of PIN) await cdp.clickSel(`.keypad button[data-k="${k}"]`);
   await sleep(900);
   check('验证通过后重新开启', await cdp.evalJs(`window.__diary__.Meta.data.pinEnabled`));
-  check('状态回到「已设置」',
-    (await cdp.evalJs(`document.getElementById('pinStateText').textContent`)) === '已设置');
-  check('开关旁的提示同步回「已开启」',
+  check('提示同步回「已开启」',
     (await cdp.evalJs(`document.getElementById('pinSwitchHint').textContent`)) === '已开启');
 
   // 修改密码：先验旧密码，再设新的；全程不动开关
@@ -1146,8 +1152,8 @@ try {
   await sleep(1600);
   check('改完密码后开关仍然是「已开启」',
     await cdp.evalJs(`window.__diary__.Meta.data.pinEnabled`)
-    && (await cdp.evalJs(`document.getElementById('pinStateText').textContent`)) === '已设置',
-    `pinEnabled=${await cdp.evalJs(`window.__diary__.Meta.data.pinEnabled`)} 状态=${await cdp.evalJs(`document.getElementById('pinStateText').textContent`)}`);
+    && (await cdp.evalJs(`document.getElementById('pinSwitchHint').textContent`)) === '已开启',
+    `pinEnabled=${await cdp.evalJs(`window.__diary__.Meta.data.pinEnabled`)} 提示=${await cdp.evalJs(`document.getElementById('pinSwitchHint').textContent`)}`);
   check('新密码生效（锁屏能用新密码通过）',
     await cdp.evalJs(`window.__diary__.Lock.verify('${NEWPIN}')`) === true);
   check('旧密码已失效', await cdp.evalJs(`window.__diary__.Lock.verify('${PIN}')`) === false);
@@ -2312,17 +2318,14 @@ try {
   check('跨年月时默认落在最新那个月（2026 年 10 月）', cal2.ym === '2026年10月' && cal2.dots.join(',') === '3', `${cal2.ym} / 点=${cal2.dots.join(',')}`);
   check('还有更早的月份时「更早」可用、「更晚」置灰', cal2.prevOff === false && cal2.nextOff === true,
     `prev=${cal2.prevOff} next=${cal2.nextOff}`);
-  check('跨年时年份列表默认收起（点标题才展开）', cal2.yearsShown === false, `yearsShown=${cal2.yearsShown}`);
-  await cdp.clickSel('#calYm');
-  await sleep(300);
-  const years = await calInfo();
-  check('年份列表列出各年与篇数', /^2026年 · 4篇$/.test(years.years[0] || '') && /^2025年 · 2篇$/.test(years.years[1] || ''),
-    years.years.join(' | '));
+  check('跨年时年份直接摆出来（不需要点标题展开，也就没有折叠抖动）',
+    cal2.yearsShown === true && cal2.years.length === 2 && /^2026年 · 4篇$/.test(cal2.years[0] || '') &&
+    /^2025年 · 2篇$/.test(cal2.years[1] || ''),
+    `${cal2.yearsShown} / ${cal2.years.join(' | ')}`);
+  const years = cal2;
   await cdp.shot('14d-calendar-years.png');
 
   // ⑦ 箭头在有记录的月份之间跳：10 月 → 9 月
-  await cdp.clickSel('#calYm');            // 收起年份列表，回到只看日历
-  await sleep(250);
   await cdp.clickSel('#calPrev');
   await sleep(400);
   const cal3 = await calInfo();
